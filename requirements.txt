@@ -9,7 +9,7 @@ pymilvus==2.3.4
 psycopg2-binary==2.9.9
 
 # AI & Enrichment
-requests==2.31.0
+requests==2.32.4
 pydantic>=2.7.0
 pydantic-settings>=2.2.0
 python-dotenv==1.0.0
@@ -31,4 +31,4 @@ opentelemetry-exporter-otlp
 
 # Dependencies managed by base image (removed to avoid conflicts)
 # sqlalchemy
-marshmallow==3.20.2
+marshmallow==3.26.2
