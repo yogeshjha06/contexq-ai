@@ -1,220 +1,175 @@
+# <div align="center">🚀 ContexQ — Agentic Data Intelligence Platform (POC)</div>
 
-
-# Contexq - Agentic Data Intelligence Platform
-
+<div align="center">
+  
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.109+-009688?logo=fastapi)
 ![Docker](https://img.shields.io/badge/Docker-Container-blue?logo=docker)
 ![LangChain](https://img.shields.io/badge/LangChain-AI-green?logo=langchain)
 ![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic)
-![AI](https://img.shields.io/badge/AI-Agent-orange)
-![Agent](https://img.shields.io/badge/Agentic-AI-purple)
 ![Ray](https://img.shields.io/badge/Ray-Distributed-0288D1?logo=ray)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-Orchestration-326CE5?logo=kubernetes)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-Observability-3A6FF0?logo=opentelemetry)
 ![SigNoz](https://img.shields.io/badge/SigNoz-Monitoring-0A1AFF?logo=signoz)
 
+</div>
 
-> ContexQ-AI Intelligence — (POC)
->
-> This repository contains an experimental Agentic Data Intelligence platform. It's a POC intended for evaluation and development.
+> **ContexQ-AI Intelligence — Proof of Concept (POC)**  
+> An experimental, agentic data platform that combines LLM reasoning, distributed processing, and modern data infrastructure to create a reliable, observable, and scalable “source of truth” for enterprise data.
 
-## Contents
+<img width="1906" height="868" alt="Mission Control UI" src="https://github.com/user-attachments/assets/ddf7829e-a97c-42d3-ad14-cabdba49201d" />
 
-- [Quick Links](#quick-links)
-- [Quick Start](#-quick-start)
-- [Objective](#objective)
-- [Business Problem](#business-problem)
-- [Solution Statement](#solution-statement)
-- [Features](#features)
-- [Setup (Local)](#setup-local)
-- [OpenTelemetry (OTEL) Setup](#opentelemetry-otel-setup)
-- [Future Enhancements](#future-enhancements)
-- [Sponsor & Contact](#sponsor--contact)
-- [Architecture](#-architecture)
-- [Project Structure](#-project-structure)
-- [Configuration](#-configuration)
-- [Troubleshooting](#-troubleshooting)
-- [Documentation & References](#documentation--references)
-- [Cleanup](#-cleanup)
+## 🔗 Quick Links
 
-## Quick Links
+- **Mission Control UI:** http://localhost:8080  
+- **Milvus Console (Attu):** http://localhost:8000  
+- **MinIO Console:** http://localhost:9001  
 
-- Run deploy script: [docker/deploy.ps1](docker/deploy.ps1)
-- Agent instructions: [Instruction.md](Instruction.md)
-- Kubernetes guides: [k8s/README.md](k8s/README.md)
 
 ## 🚀 Quick Start
 
-### Option 1: Docker Compose (Recommended)
-
-```powershell
-# Deploy the full stack (local POC)
-cd docker
-./deploy.ps1 up -Build
-```
-
-### Option 2: Kubernetes
-
-```bash
-# Manual deployment
-kubectl apply -f k8s/all-services.yaml
-```
-
-**Access:**
-- **Mission Control UI**: http://localhost:8080
-- **Milvus Console (Attu)**: http://localhost:8000
-- **MinIO Console**: http://localhost:9001
-
-## Objective
-
-Design and implement an automated, agent-driven data ecosystem that ingests CSV sources, performs agentic entity resolution and enrichment, and persists a versioned canonical dataset into Apache Iceberg for downstream analytics and ML.
-
-## Business Problem
-
-Organizations must reconcile disparate corporate data (supply chain, financials) containing inconsistent naming and partial records. Traditional fuzzy matching fails on ambiguous or context-dependent cases, causing missed joins, duplicated entities, and poor analytics.
-
-## Solution Statement
-
-ContexQ uses an LLM-powered Agent to reason across records (addresses, suppliers, context) to resolve entities, enrich them with market intelligence, and persist reconciled results into Iceberg tables. Ray provides distributed orchestration for enrichment and model training, while OpenTelemetry instruments the agent "thought process" for observability.
-
-## Features
-
-- Agentic Entity Resolution with reasoning-based prompts and confidence scoring.
-- Enrichment pipeline (market intelligence / adverse media lookups).
-- Versioned MERGE INTO Apache Iceberg as the Source of Truth.
-- Distributed orchestration and training using Ray (Ray Data + Ray Train).
-- MLflow model registration and training metadata capture.
-- OpenTelemetry traces for agent reasoning and Ray worker operations.
-- Self-healing Alert Agent for data contract drift and low-confidence detection.
-
-## Setup (Local)
-
-1. Clone the repository and change directory to the project root:
+### Option 1 — Docker Compose (Recommended)
 
 ```powershell
 cd contexq-ai
-```
-
-2. Start the full stack (Docker Compose):
-
-```powershell
 .\docker\deploy.ps1 -Action up -Build
-```
+````
 
-Notes:
-- The above POC deployment will bring up core services (API, Milvus, MinIO, Ollama/Others) used by the platform.
-- For Kubernetes-based deployments see [k8s/README.md](k8s/README.md).
-
-## OpenTelemetry (OTEL) Setup
-
-This repository uses OpenTelemetry for tracing the Agent reasoning and Ray tasks. A lightweight tracing backend (SigNoz) can be used locally:
+### Option 2 — Kubernetes
 
 ```bash
-# clone SigNoz
+kubectl apply -f k8s/all-services.yaml
+```
+
+## 🎯 Objective
+
+Build an automated, agent-driven data ecosystem that:
+
+* Ingests messy CSV data
+* Performs LLM-based entity resolution
+* Enriches records with external intelligence
+* Persists a **versioned canonical dataset in Apache Iceberg**
+* Enables reliable analytics and ML downstream
+
+## 🧠 Business Problem
+
+Enterprises struggle with:
+
+* Inconsistent company names
+* Duplicate entities
+* Partial or missing records
+* Broken joins across datasets
+
+Traditional fuzzy matching is brittle and fails in ambiguous, context-dependent scenarios — leading to poor data quality and unreliable analytics.
+
+## 💡 Solution Statement
+
+ContexQ introduces an **Agentic Data Pipeline** where an LLM:
+
+* Reasons over records (names, addresses, suppliers, context)
+* Resolves entities intelligently
+* Enriches data via external intelligence (Tavily + lookups)
+* Stores reconciled results in **Apache Iceberg using MERGE INTO**
+
+Ray provides distributed orchestration, while OpenTelemetry gives full observability into agent reasoning.
+
+
+## ✨ Features
+
+* 🤖 **Agentic Entity Resolution** with confidence scores
+* 🌐 **Market Intelligence Enrichment**
+* 🧊 **Apache Iceberg as Source of Truth**
+* ⚡ **Distributed Processing with Ray**
+* 📦 **MLflow Model Registry**
+* 🔍 **Full OpenTelemetry Tracing**
+* 🚨 **Self-Healing Alert Agent** for schema drift and low confidence records
+
+
+## 🔭 OpenTelemetry Setup
+
+Run SigNoz locally for tracing:
+
+```bash
 git clone https://github.com/SigNoz/signoz.git
 cd signoz/deploy/docker
 docker-compose up -d
-# Access SigNoz UI at http://localhost:3301 (default)
 ```
 
-Instrument Ray workers and agent steps using OpenTelemetry SDKs as implemented in the `src/` instrumentation helpers. See [Instruction.md](Instruction.md) for more details on tracing configuration.
+Access OTEL UI: **[http://localhost:8080](http://localhost:8080)**
 
-## Future Enhancements
+Tracing is integrated across:
 
-- Add automated integration tests for the full Ray + Agent pipeline.
-- Improve agent prompt engineering and incorporate human-in-the-loop review UI.
-- Add cloud-backed Iceberg Catalog and production-grade secret management.
-- Add RBAC and authentication for Mission Control UI.
+* Agent reasoning steps
+* Ray worker lifecycle
+* Iceberg MERGE operations
 
-## Sponsor & Contact
+## 🚀 Future Enhancements
 
-Sponsored by ContexQ.
-
-- LinkedIn: https://www.linkedin.com/in/yogeshjha06/
-- Buy Me A Coffee: https://buymeacoffee.com/yogeshjha06?new=1
-- Email: mailto:yogeshjha0707@gmail.com
+* End-to-end integration tests
+* Human-in-the-loop review UI
+* Cloud-native Iceberg catalog
+* Production-grade secrets management
+* Authentication + RBAC for Mission Control
 
 ## 🏗️ Architecture
 
-```
-CSV Files → Entity Resolution (LLM) → Enrichment (Tavily) → Vector DB (Milvus) → Iceberg Storage
-```
+<img width="8192" height="4063" alt="architecture" src="https://github.com/user-attachments/assets/1fd6e863-6732-423d-a8c0-bd267eff7174" />
+
 
 ## 📁 Project Structure
 
 ```
-e:\contexq\
-├── docker/                 # Main Deployment (Docker Compose)
-│   ├── deploy.ps1          # Unified deployment script
-│   └── docker-compose.yml  # Multi-service stack
+contexq/
+├── docker/                 # Docker Compose stack
+│   ├── deploy.ps1          
+│   └── docker-compose.yml  
 ├── k8s/                    # Kubernetes manifests
 ├── src/                    # Python source code
 │   ├── api/                # FastAPI & Worker
-│   │   ├── app.py          # Mission Control API
-│   │   └── worker.py       # Waterfall Pipeline logic
-│   ├── agents/             # LLM agents (Quinn, Enrichment)
-│   ├── ingestion/          # Data context & versioning
-│   └── storage/            # PostreSQL, Milvus, Iceberg
-├── data/                   # Data Lake (Parquet & CSV)
-└── Dockerfile.unified      # Production API image
+│   │   ├── app.py          
+│   │   └── worker.py       
+│   ├── agents/             # LLM agents
+│   ├── ingestion/          # Data pipeline
+│   └── storage/            # Postgres, Milvus, Iceberg
+├── data/                   # Sample datasets
+└── Dockerfile.unified      
 ```
 
-## 🔧 Configuration
-
-Edit `.env` file:
+## 🔧 Configuration (.env)
 
 ```env
 ENVIRONMENT=dev  # dev=Ollama, prod=Groq
 
-# API Keys
 GROQ_API_KEY=your_key_here
 TAVILY_API_KEY=your_key_here
 
-# Service URLs (auto-configured by deploy script)
 MILVUS_HOST=localhost
-MILVUS_PORT=31953  # K8s NodePort
+MILVUS_PORT=31953
 OLLAMA_BASE_URL=http://localhost:31143
 ICEBERG_REST_URI=http://localhost:30818
 ```
 
-## 🐛 Troubleshooting
-
-### Milvus DNS Error
-```bash
-# Kubernetes
-kubectl logs -f deployment/milvus -n contexq
-kubectl rollout restart deployment/milvus -n contexq
-
-# Docker Compose
-docker-compose restart milvus etcd
-```
-
-### Ollama Model Not Downloaded
-```bash
-# Kubernetes
-kubectl logs job/ollama-setup -n contexq
-kubectl delete job ollama-setup -n contexq
-kubectl apply -f k8s/all-services.yaml
-
-# Docker Compose
-docker logs contexq-ollama-setup
-docker-compose restart ollama-setup
-```
+---
 
 ## 📚 Documentation & References
 
-- [Instruction.md](Instruction.md)
-- [Kubernetes Deployment Guide](k8s/README.md)
-- [Phase 1 README](PHASE1_README.md)
-- [Implementation Plan](implementation_plan.md)
+* [Instruction.md](Instruction.md)
+* [Kubernetes Deployment Guide](k8s/README.md)
+* [Phase 1 README](PHASE1_README.md)
+* [Implementation Plan](implementation_plan.md)
 
 ## 🧹 Cleanup
 
 ```bash
-# Kubernetes
 kubectl delete namespace contexq
-
-# Docker Compose
 docker-compose down -v
 ```
+
+## 📬 Contact
+<div align="center">
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Yogesh%20Jha-blue?logo=linkedin)](https://www.linkedin.com/in/yogeshjha06/)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20Me-yellow?logo=buymeacoffee)](https://buymeacoffee.com/yogeshjha06)
+📧 **Email:** `yogeshjha0707@gmail.com`
+
+</div>
