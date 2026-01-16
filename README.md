@@ -87,7 +87,10 @@ Ray provides distributed orchestration, while OpenTelemetry gives full observabi
 
 ## 🔭 OpenTelemetry Setup
 
-Run SigNoz locally for tracing:
+
+<img width="1912" height="857" alt="image" src="https://github.com/user-attachments/assets/2b018473-ab42-4201-9978-2b00943e9b91" />
+
+Run SigNoz locally/sidecar for tracing:
 
 ```bash
 git clone https://github.com/SigNoz/signoz.git
@@ -173,3 +176,4 @@ docker-compose down -v
 📧 **Email:** `yogeshjha0707@gmail.com`
 
 </div>
+
