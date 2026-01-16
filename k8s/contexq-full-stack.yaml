@@ -1,0 +1,754 @@
+---
+# =============================================================================
+# NAMESPACE
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: contexq
+---
+# =============================================================================
+# SECRETS - Pull from .env file
+# =============================================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: contexq-secrets
+  namespace: contexq
+type: Opaque
+stringData:
+  # API Keys
+  groq-api-key: "<YOUR_GROQ_API_KEY_HERE>"
+  tavily-api-key: "<YOUR_TAVILY_API_KEY_HERE>"
+  
+  # MinIO Configuration
+  minio-access-key: "admin"
+  minio-secret-key: "password123"
+  
+  # PostgreSQL Configuration
+  postgres-user: "iceberg"
+  postgres-password: "iceberg123"
+  postgres-db: "iceberg_catalog"
+---
+# =============================================================================
+# CONFIGMAP - Non-sensitive configuration
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: contexq-config
+  namespace: contexq
+data:
+  # MinIO
+  MINIO_ENDPOINT: "http://minio:9000"
+  MINIO_BUCKET: "iceberg-warehouse"
+  
+  # Apache Iceberg
+  ICEBERG_REST_URI: "http://iceberg-rest:8181"
+  ICEBERG_WAREHOUSE: "s3://iceberg-warehouse/"
+  
+  # Milvus
+  MILVUS_HOST: "milvus"
+  MILVUS_PORT: "19530"
+  MILVUS_COLLECTION: "corporate_entities"
+  
+  # PostgreSQL
+  POSTGRES_HOST: "postgres"
+  POSTGRES_PORT: "5432"
+---
+# =============================================================================
+# PERSISTENT VOLUME CLAIMS
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: contexq
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minio-pvc
+  namespace: contexq
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: milvus-pvc
+  namespace: contexq
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+  namespace: contexq
+spec:
+  accessModes:
+    - ReadWriteOnce  # Changed from ReadWriteMany for Docker Desktop compatibility
+  resources:
+    requests:
+      storage: 5Gi
+---
+# =============================================================================
+# POSTGRESQL DATABASE
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: contexq
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        ports:
+        - containerPort: 5432
+          name: postgres
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-db
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-user
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-password
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        volumeMounts:
+        - name: postgres-storage
+          mountPath: /var/lib/postgresql/data
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+        livenessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - $(POSTGRES_USER)
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - $(POSTGRES_USER)
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: postgres-storage
+        persistentVolumeClaim:
+          claimName: postgres-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: contexq
+spec:
+  selector:
+    app: postgres
+  ports:
+  - port: 5432
+    targetPort: 5432
+    name: postgres
+  type: ClusterIP
+---
+# =============================================================================
+# MINIO - Object Storage for Apache Iceberg
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minio
+  namespace: contexq
+  labels:
+    app: minio
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+      - name: minio
+        image: minio/minio:latest
+        args:
+        - server
+        - /data
+        - --console-address
+        - ":9001"
+        ports:
+        - containerPort: 9000
+          name: api
+        - containerPort: 9001
+          name: console
+        env:
+        - name: MINIO_ROOT_USER
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-access-key
+        - name: MINIO_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-secret-key
+        volumeMounts:
+        - name: minio-storage
+          mountPath: /data
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+        livenessProbe:
+          httpGet:
+            path: /minio/health/live
+            port: 9000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /minio/health/ready
+            port: 9000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: minio-storage
+        persistentVolumeClaim:
+          claimName: minio-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+  namespace: contexq
+spec:
+  selector:
+    app: minio
+  ports:
+  - port: 9000
+    targetPort: 9000
+    name: api
+  - port: 9001
+    targetPort: 9001
+    name: console
+  type: ClusterIP
+---
+# =============================================================================
+# APACHE ICEBERG REST CATALOG
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iceberg-rest
+  namespace: contexq
+  labels:
+    app: iceberg-rest
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: iceberg-rest
+  template:
+    metadata:
+      labels:
+        app: iceberg-rest
+    spec:
+      # Init containers to wait for dependencies
+      initContainers:
+      - name: wait-for-postgres
+        image: postgres:15-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until pg_isready -h postgres -p 5432 -U iceberg; do
+            echo "Waiting for PostgreSQL..."
+            sleep 2
+          done
+          echo "PostgreSQL is ready!"
+      - name: wait-for-minio
+        image: busybox:latest
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z minio 9000; do
+            echo "Waiting for MinIO..."
+            sleep 2
+          done
+          echo "MinIO is ready!"
+      
+      containers:
+      - name: iceberg-rest
+        image: tabulario/iceberg-rest:latest
+        ports:
+        - containerPort: 8181
+          name: rest
+        env:
+        - name: CATALOG_WAREHOUSE
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: ICEBERG_WAREHOUSE
+        - name: CATALOG_IO__IMPL
+          value: "org.apache.iceberg.aws.s3.S3FileIO"
+        - name: CATALOG_S3_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: MINIO_ENDPOINT
+        - name: CATALOG_S3_ACCESS__KEY__ID
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-access-key
+        - name: CATALOG_S3_SECRET__ACCESS__KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-secret-key
+        - name: CATALOG_S3_PATH__STYLE__ACCESS
+          value: "true"
+        - name: CATALOG_JDBC_URL
+          value: "jdbc:postgresql://postgres:5432/iceberg_catalog"
+        - name: CATALOG_JDBC_USER
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-user
+        - name: CATALOG_JDBC_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-password
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iceberg-rest
+  namespace: contexq
+spec:
+  selector:
+    app: iceberg-rest
+  ports:
+  - port: 8181
+    targetPort: 8181
+    name: rest
+  type: ClusterIP
+---
+# =============================================================================
+# MILVUS - Vector Database
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: milvus
+  namespace: contexq
+  labels:
+    app: milvus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: milvus
+  template:
+    metadata:
+      labels:
+        app: milvus
+    spec:
+      containers:
+      - name: etcd
+        image: quay.io/coreos/etcd:v3.5.5
+        env:
+        - name: ETCD_AUTO_COMPACTION_MODE
+          value: "revision"
+        - name: ETCD_AUTO_COMPACTION_RETENTION
+          value: "1000"
+        - name: ETCD_QUOTA_BACKEND_BYTES
+          value: "4294967296"
+        - name: ETCD_SNAPSHOT_COUNT
+          value: "50000"
+        command:
+        - etcd
+        - -advertise-client-urls=http://127.0.0.1:2379
+        - -listen-client-urls=http://0.0.0.0:2379
+        - --data-dir=/etcd
+        volumeMounts:
+        - name: milvus-storage
+          mountPath: /etcd
+          subPath: etcd
+      - name: minio-local
+        image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+        env:
+        - name: MINIO_ACCESS_KEY
+          value: "minioadmin"
+        - name: MINIO_SECRET_KEY
+          value: "minioadmin"
+        command:
+        - minio
+        - server
+        - /minio_data
+        - --console-address
+        - ":9001"
+        volumeMounts:
+        - name: milvus-storage
+          mountPath: /minio_data
+          subPath: minio
+      - name: milvus
+        image: milvusdb/milvus:v2.3.3
+        command:
+        - milvus
+        - run
+        - standalone
+        ports:
+        - containerPort: 19530
+          name: milvus
+        - containerPort: 9091
+          name: metrics
+        env:
+        - name: ETCD_ENDPOINTS
+          value: "127.0.0.1:2379"
+        - name: MINIO_ADDRESS
+          value: "127.0.0.1:9000"
+        - name: MINIO_ACCESS_KEY_ID
+          value: "minioadmin"
+        - name: MINIO_SECRET_ACCESS_KEY
+          value: "minioadmin"
+        volumeMounts:
+        - name: milvus-storage
+          mountPath: /var/lib/milvus
+          subPath: milvus
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1000m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+      volumes:
+      - name: milvus-storage
+        persistentVolumeClaim:
+          claimName: milvus-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: milvus
+  namespace: contexq
+spec:
+  selector:
+    app: milvus
+  ports:
+  - port: 19530
+    targetPort: 19530
+    name: milvus
+  - port: 9091
+    targetPort: 9091
+    name: metrics
+  type: ClusterIP
+---
+# =============================================================================
+# CONTEXQ API SERVICE
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: contexq-api
+  namespace: contexq
+  labels:
+    app: contexq-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: contexq-api
+  template:
+    metadata:
+      labels:
+        app: contexq-api
+    spec:
+      # Init containers to wait for dependencies
+      initContainers:
+      - name: wait-for-postgres
+        image: postgres:15-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until pg_isready -h postgres -p 5432 -U iceberg; do
+            echo "Waiting for PostgreSQL..."
+            sleep 2
+          done
+          echo "PostgreSQL is ready!"
+      - name: wait-for-minio
+        image: busybox:latest
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z minio 9000; do
+            echo "Waiting for MinIO..."
+            sleep 2
+          done
+          echo "MinIO is ready!"
+      - name: wait-for-milvus
+        image: busybox:latest
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z milvus 19530; do
+            echo "Waiting for Milvus..."
+            sleep 2
+          done
+          echo "Milvus is ready!"
+      - name: wait-for-iceberg
+        image: busybox:latest
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z iceberg-rest 8181; do
+            echo "Waiting for Iceberg REST..."
+            sleep 2
+          done
+          echo "Iceberg REST is ready!"
+      
+      containers:
+      - name: api
+        image: contexq-unified:latest
+        imagePullPolicy: Never  # Use local image, don't pull from registry
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        # API Keys
+        - name: GROQ_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: groq-api-key
+        - name: TAVILY_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: tavily-api-key
+        
+        # MinIO Configuration
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: MINIO_ENDPOINT
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-secret-key
+        - name: MINIO_BUCKET
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: MINIO_BUCKET
+        
+        # Apache Iceberg Configuration
+        - name: ICEBERG_REST_URI
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: ICEBERG_REST_URI
+        - name: ICEBERG_WAREHOUSE
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: ICEBERG_WAREHOUSE
+        
+        # Milvus Configuration
+        - name: MILVUS_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: MILVUS_HOST
+        - name: MILVUS_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: MILVUS_PORT
+        - name: MILVUS_COLLECTION
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: MILVUS_COLLECTION
+        
+        # PostgreSQL Configuration
+        - name: POSTGRES_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: POSTGRES_HOST
+        - name: POSTGRES_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: contexq-config
+              key: POSTGRES_PORT
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-user
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-password
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-db
+        
+        volumeMounts:
+        - name: data-volume
+          mountPath: /app/data
+        
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        
+        livenessProbe:
+          httpGet:
+            path: /status
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        
+        readinessProbe:
+          httpGet:
+            path: /status
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      
+      volumes:
+      - name: data-volume
+        persistentVolumeClaim:
+          claimName: data-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: contexq-api
+  namespace: contexq
+spec:
+  selector:
+    app: contexq-api
+  ports:
+  - port: 8080
+    targetPort: 8080
+    name: http
+  type: LoadBalancer
+---
+# =============================================================================
+# INGRESS (Optional - for external access)
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: contexq-ingress
+  namespace: contexq
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+  - host: contexq.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: contexq-api
+            port:
+              number: 8080
+      - path: /minio-console
+        pathType: Prefix
+        backend:
+          service:
+            name: minio
+            port:
+              number: 9001

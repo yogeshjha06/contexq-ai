@@ -1,0 +1,35 @@
+FROM rayproject/ray:2.9.0-py311
+
+WORKDIR /app
+
+# Install system dependencies
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential libpq-dev && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+USER ray
+
+# Unified Requirements
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir fastapi uvicorn python-multipart
+RUN opentelemetry-bootstrap -a install
+
+# Copy Project
+COPY src/ ./src/
+COPY data/ ./data/
+COPY setup.py ./
+
+RUN pip install -e .
+
+ENV PYTHONPATH=/app
+ENV RAY_ADDRESS=ray-cluster-head-svc:10001
+ENV OTEL_SERVICE_NAME=contexq-api
+ENV OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
+ENV OTEL_TRACES_EXPORTER=otlp
+ENV OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4317
+ENV OTEL_METRICS_EXPORTER=none
+ENV OTEL_LOGS_EXPORTER=none
+
+# The CMD will be overridden by K8s (head vs worker vs ui)
+CMD ["opentelemetry-instrument", "uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

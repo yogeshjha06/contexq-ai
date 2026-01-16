@@ -1,0 +1,2396 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ContexQ | Enterprise AI Mission Control</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="app-grid">
+        <aside>
+            <div class="logo">
+                <i data-lucide="shield-check" style="color: #f97316"></i>
+                CONTEX<span style="color: #f97316">Q</span>
+            </div>
+            <nav class="nav">
+                <div class="nav-item active" data-panel="step1" onclick="switchPanel(this)">
+                    <i data-lucide="upload-cloud"></i>
+                    Step 1: Ingests
+                </div>
+                <div class="nav-item" data-panel="step2" onclick="switchPanel(this)">
+                    <i data-lucide="link-2"></i>
+                    Step 2: Resolves
+                </div>
+                <div class="nav-item" data-panel="step3" onclick="switchPanel(this)">
+                    <i data-lucide="sparkles"></i>
+                    Step 3: Enriches
+                </div>
+
+                <div style="margin: 1rem 0; height: 1px; background: var(--border);"></div>
+                <div class="nav-item" data-panel="query" onclick="switchPanel(this)">
+                    <i data-lucide="message-square"></i>
+                    Quinn AI Chat
+                </div>
+                <div class="nav-item" data-panel="truth" onclick="switchPanel(this)">
+                    <i data-lucide="search-check"></i>
+                    Truth Table
+                </div>
+            </nav>
+            <div style="margin-top: auto; padding: 1rem; background: rgba(14, 165, 233, 0.05); border-radius: 16px;">
+                <div style="font-size: 0.75rem; color: var(--accent); margin-bottom: 8px;">INFRA STATUS</div>
+                <div style="font-size: 0.85rem;" id="ws-status">
+                    <span style="color: var(--error)">●</span> Disconnected
+                </div>
+                <button class="btn btn-primary prune-btn" onclick="pruneSystem()"
+                    style="width: 100%; margin-top: 12px; font-size: 0.75rem; background: var(--error); border: none; padding: 8px;">
+                    <i data-lucide="trash-2"></i> Prune System
+                </button>
+            </div>
+        </aside>
+
+        <main>
+            <!-- STEP 1: INGESTS -->
+            <div id="step1-panel" class="panel active">
+                <header style="margin-bottom: 2rem;">
+                    <h1>Step 1: Data Ingestion</h1>
+                    <p style="color: var(--text-dim);">Upload CSV files and define data classification.</p>
+                </header>
+
+                <!-- Notification Area -->
+                <div id="notification-area" style="margin-bottom: 2rem;"></div>
+
+                <div class="controls-bar" style="flex-direction: column; align-items: flex-start; gap: 1.5rem;">
+                    <div
+                        style="width: 100%; border: 2px dashed var(--border); padding: 2rem; border-radius: 16px; text-align: center;">
+                        <input type="file" id="csv-upload" style="display: none;" onchange="handleFileUpload(this)">
+                        <button class="btn btn-primary" style="margin: 0 auto;"
+                            onclick="document.getElementById('csv-upload').click()">
+                            <i data-lucide="upload"></i> Upload CSV File
+                        </button>
+                        <p style="margin-top: 10px; font-size: 0.8rem; color: var(--text-dim);">Max size 10MB. Format:
+                            .csv</p>
+                    </div>
+
+                    <div id="upload-status" style="width: 100%;"></div>
+                </div>
+
+                <h3 style="margin: 2rem 0 1rem 0; color: var(--accent);">Queue Manager</h3>
+                <div id="ingest-queue">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>File Name</th>
+                                <th>Definition</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ingest-table-body"></tbody>
+                    </table>
+                </div>
+
+                <h3 style="margin: 3rem 0 1rem 0; color: var(--success);">Managed Data Lake (Versioned Parquet)</h3>
+
+                <!-- Financial Data Versions Card -->
+                <div
+                    style="background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem; margin-bottom: 1.5rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;"
+                        onclick="toggleVersionCard('financial')">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span class="badge financial" style="font-size: 0.85rem; padding: 6px 12px;">Financial
+                                Data</span>
+                            <span id="financial-version-count" style="color: var(--text-dim); font-size: 0.85rem;">0
+                                versions</span>
+                        </div>
+                        <i id="financial-toggle-icon" data-lucide="chevron-down"
+                            style="color: var(--accent); transition: transform 0.3s;"></i>
+                    </div>
+                    <div id="financial-versions" style="display: none; margin-top: 1.5rem;">
+                        <table style="width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th>Version</th>
+                                    <th>Timestamp</th>
+                                    <th>Records</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="financial-version-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Supply Chain Data Versions Card -->
+                <div
+                    style="background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;"
+                        onclick="toggleVersionCard('supply_chain')">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <span class="badge supply_chain" style="font-size: 0.85rem; padding: 6px 12px;">Supply
+                                Chain</span>
+                            <span id="supply_chain-version-count" style="color: var(--text-dim); font-size: 0.85rem;">0
+                                versions</span>
+                        </div>
+                        <i id="supply_chain-toggle-icon" data-lucide="chevron-down"
+                            style="color: var(--success); transition: transform 0.3s;"></i>
+                    </div>
+                    <div id="supply_chain-versions" style="display: none; margin-top: 1.5rem;">
+                        <table style="width: 100%;">
+                            <thead>
+                                <tr>
+                                    <th>Version</th>
+                                    <th>Timestamp</th>
+                                    <th>Records</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="supply_chain-version-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 2: RESOLVES -->
+            <div id="step2-panel" class="panel">
+                <header style="margin-bottom: 2rem;">
+                    <h1>Step 2: Entity Resolution</h1>
+                    <p style="color: var(--text-dim);">Resolve cross-source naming inconsistencies with HITL mapping.
+                    </p>
+                </header>
+
+                <!-- Version Selection & ML Matching -->
+                <div class="controls-bar" style="flex-direction: column; align-items: flex-start; gap: 1.5rem;">
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem;">
+                        <!-- Financial Version Selector -->
+                        <div>
+                            <label
+                                style="display: block; margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-dim); text-transform: uppercase;">
+                                <i data-lucide="database" style="width: 14px; display: inline; margin-right: 4px;"></i>
+                                Financial Data Version
+                            </label>
+                            <select id="financial-version-select" class="input" style="width: 100%; padding: 10px;">
+                                <option value="">Select version...</option>
+                            </select>
+                        </div>
+                        <!-- Supply Chain Version Selector -->
+                        <div>
+                            <label
+                                style="display: block; margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-dim); text-transform: uppercase;">
+                                <i data-lucide="package" style="width: 14px; display: inline; margin-right: 4px;"></i>
+                                Supply Chain Version
+                            </label>
+                            <select id="supply-chain-version-select" class="input" style="width: 100%; padding: 10px;">
+                                <option value="">Select version...</option>
+                            </select>
+                        </div>
+                        <!-- Actions -->
+                        <div style="display: flex; align-items: flex-end;">
+                            <button id="run-ml-matching-btn" class="btn btn-primary" onclick="runMLMatching()"
+                                style="width: 100%; background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);">
+                                <i data-lucide="zap" style="width: 18px;"></i>
+                                Run ML Matching
+                            </button>
+                        </div>
+                    </div>
+                    <div id="ml-matching-status" style="width: 100%; display: none;"></div>
+                </div>
+
+                <!-- Main Workflow Area -->
+                <div class="chat-container"
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start;">
+
+                    <!-- LEFT: AI Suggestions -->
+                    <div class="chat-sidebar" style="height: auto; min-height: 400px;">
+                        <h3 style="display:flex; align-items:center; gap:8px;">
+                            <i data-lucide="zap" style="color: var(--warning)"></i> AI Suggestions
+                        </h3>
+                        <div id="match-statistics"
+                            style="display: none; padding: 1rem; background: rgba(249, 115, 22, 0.1); border-radius: 12px; margin-bottom: 1rem; border: 1px solid rgba(249, 115, 22, 0.3);">
+                            <div
+                                style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.85rem;">
+                                <div><span style="color: var(--text-dim);">Total:</span> <b id="total-matches">0</b>
+                                </div>
+                                <div><span style="color: var(--text-dim);">Conf:</span> <b id="avg-confidence">0%</b>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="resolution-candidates"
+                            style="display: flex; flex-direction: column; gap: 1rem; max-height: 600px; overflow-y: auto;">
+                            <!-- Candidates -->
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Persistence & Waterfall -->
+                    <div style="display: flex; flex-direction: column; gap: 2rem;">
+                        <!-- Master Resolution Log -->
+                        <div class="chat-sidebar"
+                            style="height: auto; border-color: var(--accent); background: rgba(14, 165, 233, 0.05); min-height: 300px;">
+                            <h3 style="display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="shield-check" style="color: var(--accent)"></i> Master Resolution Log
+                                <div style="margin-left: auto; display: flex; gap: 8px;">
+                                    <button class="btn"
+                                        style="padding: 4px 8px; font-size: 0.65rem; background: rgba(239, 68, 68, 0.1); color: var(--error);"
+                                        onclick="clearAllResolutions()">
+                                        <i data-lucide="trash-2" style="width: 12px;"></i> Clear All
+                                    </button>
+                                    <button class="btn"
+                                        style="padding: 4px 8px; font-size: 0.65rem; background: rgba(14, 165, 233, 0.1); color: var(--accent);"
+                                        onclick="fetchMasterLog()">
+                                        <i data-lucide="refresh-cw" style="width: 12px;"></i> Refresh
+                                    </button>
+                                </div>
+                            </h3>
+                            <div id="master-resolution-log"
+                                style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 350px; overflow-y: auto; padding-right: 5px;">
+                                <!-- JSON mappings -->
+                            </div>
+                        </div>
+
+                        <!-- Entity Waterfall -->
+                        <div id="waterfall-container" class="chat-sidebar"
+                            style="height: auto; border: 1px solid var(--accent); background: rgba(0,0,0,0.2);">
+                            <h3 style="display:flex; align-items:center; gap:8px;">
+                                <i data-lucide="layers" style="color: var(--accent)"></i> Entity Waterfall View
+                                <span style="font-size: 0.6rem; color: var(--text-dim); margin-left: auto;">Double-click
+                                    name to edit</span>
+                            </h3>
+                            <div id="waterfall-display" style="padding-top: 1rem;">
+                                <div style="text-align: center; padding: 2rem 1rem; color: var(--text-dim);">
+                                    <i data-lucide="mouse-pointer-2" style="width: 48px; opacity: 0.2;"></i>
+                                    <p style="font-size: 0.85rem; margin-top: 1rem;">Select an entity to visualize its
+                                        clustering hierarchy.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 3: ENRICHES -->
+            <div id="step3-panel" class="panel">
+                <header style="margin-bottom: 2rem;">
+                    <h1>Step 3: Market Enrichment</h1>
+                    <p style="color: var(--text-dim);">Automated web scraping & AI synthesis of corporate intelligence.
+                    </p>
+                </header>
+
+                <div style="display: grid; grid-template-columns: 1fr 350px; gap: 2rem;">
+                    <!-- LEFT: Action & Results -->
+                    <div>
+                        <div class="controls-bar" style="margin-bottom: 2rem; position: relative;">
+                            <div style="flex: 1; position: relative;">
+                                <i data-lucide="search"
+                                    style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; color: var(--text-dim);"></i>
+                                <input type="text" id="enrich-company-name" class="input"
+                                    placeholder="Search Approved Golden Records for Enrichment..."
+                                    oninput="debounceEnrichSearch(this)" style="width: 100%; padding-left: 40px;">
+                                <div id="enrich-search-results"
+                                    style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--accent); z-index: 100; max-height: 250px; overflow-y: auto; border-radius: 0 0 12px 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+                                </div>
+                            </div>
+                            <button class="btn btn-primary" id="enrich-btn" onclick="runFullEnrichment()" disabled>
+                                <i data-lucide="sparkles"></i> Generate Market Intel
+                            </button>
+                        </div>
+
+                        <!-- Progress Section -->
+                        <!-- Slim Progress Bar (Non-blocking) -->
+                        <div id="enrich-progress-container"
+                            style="display: none; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; margin-bottom: 2rem;">
+                            <div id="enrich-progress-bar"
+                                style="height: 100%; width: 0%; background: var(--accent); transition: width 0.5s;">
+                            </div>
+                        </div>
+                        <div id="enrich-status-mini"
+                            style="display: none; font-size: 0.75rem; color: var(--accent); margin-bottom: 1rem; display: flex; align-items: center; gap: 8px;">
+                            <i data-lucide="loader-2" class="spinning" style="width: 14px;"></i>
+                            <span id="enrich-status-text">Ready</span>
+                            <div id="enrich-log"
+                                style="margin-left: auto; color: var(--text-dim); font-family: 'JetBrains Mono'; font-size: 0.65rem;">
+                            </div>
+                        </div>
+
+                        <!-- Results Container (Scalable Grid) -->
+                        <div id="enrichment-results-grid"
+                            style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100%, 1fr)); gap: 2rem;">
+                            <!-- Cards will be injected here -->
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Quick Status / History -->
+                    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <div class="chat-sidebar"
+                            style="height: auto; border-color: var(--success); background: rgba(16, 185, 129, 0.05);">
+                            <h3 style="font-size: 0.9rem; display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="database" style="color: var(--success)"></i>
+                                Enriched Knowledge Store
+                                <span id="enrich-count-badge" class="badge successful"
+                                    style="margin-left: auto; font-size: 0.65rem;">0</span>
+                            </h3>
+                            <div id="enriched-list"
+                                style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; max-height: 500px; overflow-y: auto; padding-right: 5px;">
+                                <!-- List of enriched companies -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- QUINN AI CHAT PANEL -->
+            <div id="query-panel" class="panel">
+                <header style="margin-bottom: 2rem;">
+                    <h1>Strategic Analyst: Quinn</h1>
+                    <p style="color: var(--text-dim);">AI-powered corporate intelligence with auto-detection and real-time web search.</p>
+                </header>
+
+                <div class="chat-container" style="grid-template-columns: 1fr;">
+                    <div class="chat-main">
+                        <div id="chat-messages" class="chat-messages">
+                            <div class="message quinn">
+                                <div class="avatar silvy" style="background: #f97316;"><i data-lucide="zap" style="width:18px"></i></div>
+                                <div class="message-content">
+                                    Hello, I am <b>Quinn</b>. Ask me anything about companies in your database. I'll automatically detect company names and fetch relevant data from Truth Table and web sources.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="chat-input-area">
+                            <div class="chat-input-wrapper">
+                                <input type="text" id="chat-user-input" placeholder="Ask Quinn anything (e.g., 'Tell me about Google's supply chain')..."
+                                    onkeyup="if(event.key==='Enter') sendChatMessage()" style="padding-right: 60px;">
+                                <div class="input-actions">
+                                    <button class="input-action-btn send-btn" onclick="sendChatMessage()" title="Send Message">
+                                        <i data-lucide="arrow-up" style="width:20px"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TRUTH TABLE PANEL -->
+            <div id="truth-panel" class="panel" style="padding-bottom: 50px;">
+                <header style="margin-bottom: 2rem;">
+                    <h1>Corporate Truth Table <span style="font-weight:300; color:var(--text-dim);">| Cluster
+                            Genesis & Cross-Linking</span></h1>
+                </header>
+
+                <div class="controls-bar"
+                    style="margin-bottom: 2rem; position: relative; max-width: 900px; border-radius: 24px; padding: 12px; background: rgba(255,255,255,0.02);">
+                    <div style="flex: 1; position: relative;">
+                        <i data-lucide="search"
+                            style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 18px; color: var(--accent);"></i>
+                        <input type="text" id="truth-search-input" class="input"
+                            placeholder="Type company name (e.g. Google, Apple)..." 
+                            oninput="handleTruthSearchInput(this)"
+                            onkeydown="onTruthSearchKey(event)"
+                            style="width: 100%; padding: 14px 14px 14px 45px; font-size: 1rem; border-radius: 16px; background: rgba(0,0,0,0.2); border-color: transparent;">
+                        <div id="truth-search-results"
+                            style="display: none; position: absolute; top: calc(100% + 8px); left: 0; right: 0; background: #1a2236; border: 1px solid var(--accent); z-index: 10000; max-height: 350px; overflow-y: auto; border-radius: 16px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); backdrop-filter: blur(10px); margin-top: 4px;">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="handleRevealTruth()"
+                        style="height: 52px; padding: 0 30px; border-radius: 16px; font-weight: 700;">
+                        <i data-lucide="zap"></i> REVEAL TRUTH
+                    </button>
+                    <button class="btn" onclick="clearTruthSearch()"
+                        style="height: 52px; background: rgba(255, 255, 255, 0.05); color: var(--text-dim); border-radius: 16px;">
+                        <i data-lucide="refresh-cw"></i>
+                    </button>
+                </div>
+
+                <div id="truth-content" style="display:none; animation: fadeIn 0.4s ease-out;">
+                    <!-- HEADER -->
+                    <div style="margin-bottom: 2rem; display: flex; align-items: start; gap: 1.5rem;">
+                        <div id="truth-logo-square"
+                            style="min-width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg, var(--accent) 0%, #3b82f6 100%); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 16px rgba(14, 165, 233, 0.2);">
+                            <i data-lucide="building-2" style="width: 32px; height: 32px; color: white;"></i>
+                        </div>
+                        <div>
+                            <h1 id="truth-company-name"
+                                style="margin: 0; font-size: 2.25rem; color: white; letter-spacing: -0.5px;">Company
+                                Name</h1>
+                            <div id="truth-company-meta" style="display: flex; gap: 12px; margin-top: 6px;">
+                                <!-- Badges injected here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div
+                        style="display: grid; grid-template-columns: 380px 1fr; gap: 2rem; margin-bottom: 2rem; align-items: start;">
+                        <!-- LEFT: CLUSTER WATERFALL -->
+                        <div
+                            style="background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 1.5rem;">
+                            <h4
+                                style="margin-bottom: 1.5rem; color: var(--accent); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700;">
+                                Cluster Hierarchy</h4>
+                            <div id="truth-waterfall-display" style="padding-top: 0.5rem;">
+                                <!-- Waterfall injected here -->
+                            </div>
+                        </div>
+
+                        <!-- RIGHT: STEP 3 ENRICHMENT INSIGHTS -->
+                        <div id="truth-enrichment-display">
+                            <!-- Enriched Card injected here -->
+                            <div
+                                style="text-align: center; padding: 3rem; color: var(--text-dim); background: rgba(255,255,255,0.02); border: 1px dashed var(--border); border-radius: 24px;">
+                                <i data-lucide="sparkles" style="width: 32px; opacity: 0.3; margin-bottom: 1rem;"></i>
+                                <p>No enrichment data found for this entity.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BOTTOM: RAW PARQUET TELEMETRY -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                        <div
+                            style="background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 1.5rem;">
+                            <h4
+                                style="margin-bottom: 1.25rem; color: var(--success); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="truck" style="width: 14px;"></i> Supply Chain Records
+                            </h4>
+                            <div id="truth-parquet-sc-list"
+                                style="max-height: 450px; overflow-y: auto; padding-right: 8px;">
+                                <div
+                                    style="text-align: center; color: var(--text-dim); font-size: 0.8rem; padding: 2rem;">
+                                    No matching Supply Chain telemetry.</div>
+                            </div>
+                        </div>
+                        <div
+                            style="background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 1.5rem;">
+                            <h4
+                                style="margin-bottom: 1.25rem; color: var(--financial); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="trending-up" style="width: 14px;"></i> Financial Data Records
+                            </h4>
+                            <div id="truth-parquet-fin-list"
+                                style="max-height: 450px; overflow-y: auto; padding-right: 8px;">
+                                <div
+                                    style="text-align: center; color: var(--text-dim); font-size: 0.8rem; padding: 2rem;">
+                                    No matching Financial telemetry.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ADMINISTRATIVE MISSION TERMINAL (Floating) -->
+            <div id="mission-terminal"
+                style="position: fixed; bottom: 0; left: 280px; right: 0; background: #000; border-top: 1px solid var(--border); height: 180px; display: none; flex-direction: column; z-index: 1000; transition: height 0.3s;">
+                <div
+                    style="background: rgba(255,255,255,0.05); padding: 6px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                    <div
+                        style="font-size: 0.7rem; font-family: 'JetBrains Mono'; color: var(--accent); font-weight: 700; display: flex; align-items: center; gap: 8px;">
+                        <i data-lucide="terminal" style="width: 14px;"></i> SYSTEM_MISSION_CONTROL_LOGS
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button onclick="clearTerminal()"
+                            style="background: none; border: none; color: var(--text-dim); cursor: pointer;"><i
+                                data-lucide="trash-2" style="width: 14px;"></i></button>
+                        <button onclick="toggleTerminal()"
+                            style="background: none; border: none; color: var(--text-dim); cursor: pointer;"><i
+                                data-lucide="x" style="width: 14px;"></i></button>
+                    </div>
+                </div>
+                <div id="terminal-body"
+                    style="flex: 1; padding: 12px; font-family: 'JetBrains Mono'; font-size: 0.75rem; color: #34d399; overflow-y: auto; line-height: 1.4; scroll-behavior: smooth;">
+                </div>
+            </div>
+
+            <button id="terminal-toggle" onclick="toggleTerminal()"
+                style="position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px; border-radius: 24px; background: var(--surface); border: 1px solid var(--accent); color: var(--accent); display: flex; align-items: center; justify-content: center; z-index: 999; box-shadow: 0 4px 20px rgba(0,0,0,0.5); cursor: pointer;">
+                <i data-lucide="terminal"></i>
+            </button>
+        </main>
+    </div>
+
+    <!-- Modal for Detailed Data -->
+    <div id="modal-overlay" class="modal-overlay" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2 id="modal-title">Entity Details</h2>
+                <button class="btn" style="background:none" onclick="closeModal()">✖</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        let ws;
+        let startTime = null;
+        let timerInterval = null;
+        let uploadedFiles = [];
+        let resolutionCandidates = [];
+        let currentWaterfallName = "";
+        // Truth Table variables (declared early to avoid hoisting issues)
+        let selectedTruthEntity = null;
+        let truthSearchDebounce;
+
+        function showModal(title, html) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-body').innerHTML = html;
+            document.getElementById('modal-overlay').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').style.display = 'none';
+        }
+
+        function connectWS() {
+            const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${proto}//${window.location.host}/ws/progress`);
+            ws.onopen = () => {
+                document.getElementById('ws-status').innerHTML = '<span style="color: var(--success)">●</span> Master Link Active';
+            };
+            ws.onclose = () => {
+                document.getElementById('ws-status').innerHTML = '<span style="color: var(--error)">●</span> Disconnected';
+                setTimeout(connectWS, 2000);
+            };
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                console.log("WebSocket Progress:", data);
+                if (data.log) {
+                    const logEl = document.getElementById('mini-log');
+                    if (logEl) {
+                        const time = new Date().toLocaleTimeString();
+                        logEl.innerHTML += `<div><span style="color:var(--accent)">[${time}]</span> ${data.log}</div>`;
+                        logEl.scrollTop = logEl.scrollHeight;
+                    }
+                }
+            };
+        }
+
+        // --- STEP 1: INGESTS ---
+
+        // Notification System
+        function showNotification(type, title, message, duration = 5000) {
+            const container = document.getElementById('notification-area');
+            const id = 'notif-' + Date.now();
+
+            addTerminalLog(`${type.toUpperCase()}: ${title} - ${message}`, type === 'error' ? 'var(--error)' : 'var(--text-dim)');
+
+            const iconMap = {
+                'success': 'check-circle',
+                'info': 'info',
+                'error': 'alert-circle'
+            };
+
+            const notification = document.createElement('div');
+            notification.id = id;
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <i data-lucide="${iconMap[type]}" class="notification-icon"></i>
+                <div class="notification-content">
+                    <div class="notification-title">${title}</div>
+                    <div class="notification-message">${message}</div>
+                </div>
+                <i data-lucide="x" class="notification-close" onclick="dismissNotification('${id}')"></i>
+            `;
+
+            container.appendChild(notification);
+            lucide.createIcons();
+
+            if (duration > 0) {
+                setTimeout(() => dismissNotification(id), duration);
+            }
+        }
+
+        function dismissNotification(id) {
+            const notif = document.getElementById(id);
+            if (notif) {
+                notif.style.animation = 'slideOutUp 0.3s ease';
+                setTimeout(() => notif.remove(), 300);
+            }
+        }
+
+        // --- TERMINAL LOGIC ---
+        function addTerminalLog(msg, color = "#34d399") {
+            const body = document.getElementById('terminal-body');
+            if (!body) return;
+            const time = new Date().toLocaleTimeString();
+            const logLine = document.createElement('div');
+            logLine.style.marginBottom = '2px';
+            logLine.innerHTML = `<span style="color: #64748b">[${time}]</span> <span style="color: ${color}">${msg}</span>`;
+            body.appendChild(logLine);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        function toggleTerminal() {
+            const term = document.getElementById('mission-terminal');
+            if (term.style.display === 'none' || term.style.display === '') {
+                term.style.display = 'flex';
+                document.getElementById('terminal-toggle').style.display = 'none';
+            } else {
+                term.style.display = 'none';
+                document.getElementById('terminal-toggle').style.display = 'flex';
+            }
+        }
+
+        function clearTerminal() {
+            document.getElementById('terminal-body').innerHTML = "";
+        }
+
+        // Hook console log/error for real-time exception visibility
+        const oldLog = console.log;
+        const oldError = console.error;
+        console.log = function (...args) {
+            oldLog(...args);
+            addTerminalLog(args.join(' '), 'var(--text-dim)');
+        };
+        console.error = function (...args) {
+            oldError(...args);
+            addTerminalLog(args.join(' '), 'var(--error)');
+        };
+
+        // Toggle version card expansion
+        function toggleVersionCard(sourceType) {
+            const content = document.getElementById(`${sourceType}-versions`);
+            const icon = document.getElementById(`${sourceType}-toggle-icon`);
+
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                content.style.display = 'none';
+                icon.style.transform = 'rotate(0deg)';
+            }
+            lucide.createIcons();
+        }
+
+        async function fetchVersions() {
+            try {
+                const res = await fetch('/versions');
+                const data = await res.json();
+                renderVersions(data);
+            } catch (err) { console.error("Error fetching versions:", err); }
+        }
+
+        function renderVersions(versionsMap) {
+            // Render Financial versions
+            const financialBody = document.getElementById('financial-version-body');
+            const financialVersions = versionsMap['financial'] || [];
+            const financialCount = document.getElementById('financial-version-count');
+            financialCount.textContent = `${financialVersions.length} version${financialVersions.length !== 1 ? 's' : ''}`;
+
+            if (financialVersions.length === 0) {
+                financialBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-dim); padding: 2rem;">No financial data versions yet.</td></tr>';
+            } else {
+                financialBody.innerHTML = financialVersions.map(v => {
+                    const time = new Date(v.timestamp).toLocaleString();
+                    const isLatest = v.version === financialVersions[financialVersions.length - 1].version;
+                    return `
+                        <tr>
+                            <td>
+                                <code>v${v.version}</code>
+                                ${isLatest ? '<span style="margin-left: 8px; padding: 2px 6px; background: rgba(14, 165, 233, 0.2); color: var(--accent); border-radius: 4px; font-size: 0.7rem; font-weight: bold;">LATEST</span>' : ''}
+                            </td>
+                            <td style="font-size: 0.75rem; color: var(--text-dim);">${time}</td>
+                            <td>${v.record_count}</td>
+                            <td>
+                                <div style="display:flex; gap:8px;">
+                                    <button class="action-btn btn-view" onclick="viewVersionData('financial', ${v.version})" title="View Data">
+                                        <i data-lucide="eye" style="width:14px"></i>
+                                    </button>
+                                    <button class="action-btn btn-delete" onclick="deleteVersion('financial', ${v.version})" title="Delete Version">
+                                        <i data-lucide="trash-2" style="width:14px"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Render Supply Chain versions
+            const supplyChainBody = document.getElementById('supply_chain-version-body');
+            const supplyChainVersions = versionsMap['supply_chain'] || [];
+            const supplyChainCount = document.getElementById('supply_chain-version-count');
+            supplyChainCount.textContent = `${supplyChainVersions.length} version${supplyChainVersions.length !== 1 ? 's' : ''}`;
+
+            if (supplyChainVersions.length === 0) {
+                supplyChainBody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-dim); padding: 2rem;">No supply chain data versions yet.</td></tr>';
+            } else {
+                supplyChainBody.innerHTML = supplyChainVersions.map(v => {
+                    const time = new Date(v.timestamp).toLocaleString();
+                    const isLatest = v.version === supplyChainVersions[supplyChainVersions.length - 1].version;
+                    return `
+                        <tr>
+                            <td>
+                                <code>v${v.version}</code>
+                                ${isLatest ? '<span style="margin-left: 8px; padding: 2px 6px; background: rgba(16, 185, 129, 0.2); color: var(--success); border-radius: 4px; font-size: 0.7rem; font-weight: bold;">LATEST</span>' : ''}
+                            </td>
+                            <td style="font-size: 0.75rem; color: var(--text-dim);">${time}</td>
+                            <td>${v.record_count}</td>
+                            <td>
+                                <div style="display:flex; gap:8px;">
+                                    <button class="action-btn btn-view" onclick="viewVersionData('supply_chain', ${v.version})" title="View Data">
+                                        <i data-lucide="eye" style="width:14px"></i>
+                                    </button>
+                                    <button class="action-btn btn-delete" onclick="deleteVersion('supply_chain', ${v.version})" title="Delete Version">
+                                        <i data-lucide="trash-2" style="width:14px"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        async function handleFileUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            showNotification('info', 'Uploading File', `Uploading ${file.name}...`, 0);
+
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+
+                // Store both unique filename (for backend) and original filename (for display)
+                uploadedFiles.push({
+                    filename: data.filename,  // Unique filename with UUID
+                    originalFilename: data.original_filename || file.name,  // Original filename for display
+                    type: 'unassigned',
+                    status: 'ready'
+                });
+                renderIngestQueue();
+
+                // Clear previous notifications
+                document.getElementById('notification-area').innerHTML = '';
+                showNotification('success', 'Upload Complete', `${file.name} is ready for classification.`);
+
+                document.getElementById('upload-status').innerHTML = `<p style="color:var(--success)">✅ ${file.name} ready for classification.</p>`;
+            } catch (err) {
+                document.getElementById('notification-area').innerHTML = '';
+                showNotification('error', 'Upload Failed', 'Failed to upload file. Please try again.');
+                document.getElementById('upload-status').innerHTML = `<p style="color:var(--error)">Upload failed.</p>`;
+            }
+        }
+
+        function renderIngestQueue() {
+            const body = document.getElementById('ingest-table-body');
+            body.innerHTML = uploadedFiles.map((f, i) => `
+                <tr>
+                    <td>
+                        <code>${f.originalFilename || f.filename}</code>
+                        ${f.originalFilename ? `<div style="font-size: 0.65rem; color: var(--text-dim); margin-top: 2px;">ID: ${f.filename.split('_').pop().split('.')[0]}</div>` : ''}
+                    </td>
+                    <td>
+                        <select onchange="uploadedFiles[${i}].type = this.value" class="input" style="padding:4px 8px; font-size:0.75rem;">
+                            <option value="unassigned">-- Select Type --</option>
+                            <option value="financial">Financial Data</option>
+                            <option value="supply_chain">Supply Chain Data</option>
+                        </select>
+                    </td>
+                    <td>
+                        <button class="btn btn-primary" style="padding:4px 12px; font-size:0.7rem;" onclick="processIngest(${i})">
+                            <i data-lucide="file-type" style="width:14px"></i> Process Parquet
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        async function processIngest(index) {
+            const file = uploadedFiles[index];
+            if (file.type === 'unassigned') {
+                showNotification('error', 'Classification Required', 'Please select a data classification first.');
+                return;
+            }
+
+            showNotification('info', 'Processing', `Converting ${file.filename} to Parquet...`, 0);
+
+            try {
+                const res = await fetch('/ingest', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.filename, data_type: file.type })
+                });
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    uploadedFiles.splice(index, 1);
+                    renderIngestQueue();
+                    fetchVersions(); // Refresh the list
+
+                    // Clear notifications and show success
+                    document.getElementById('notification-area').innerHTML = '';
+
+                    const typeName = file.type === 'financial' ? 'Financial' : 'Supply Chain';
+                    const versionInfo = data.is_new_version ? 'New version created' : 'Using existing version';
+
+                    showNotification('success', 'Parquet Conversion Complete',
+                        `${file.filename} successfully converted to Parquet format. ${versionInfo} for ${typeName} data.`);
+
+                    document.getElementById('upload-status').innerHTML = `<p style="color:var(--success)">✅ ${data.parquet_path} versioned successfully.</p>`;
+
+                    // Auto-expand the relevant card
+                    const sourceType = file.type;
+                    const content = document.getElementById(`${sourceType}-versions`);
+                    const icon = document.getElementById(`${sourceType}-toggle-icon`);
+                    if (content.style.display === 'none') {
+                        content.style.display = 'block';
+                        icon.style.transform = 'rotate(180deg)';
+                        lucide.createIcons();
+                    }
+                } else {
+                    document.getElementById('notification-area').innerHTML = '';
+                    showNotification('error', 'Processing Failed', data.message || 'An error occurred during processing.');
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('notification-area').innerHTML = '';
+                showNotification('error', 'Processing Failed', 'An unexpected error occurred.');
+            }
+        }
+
+        async function deleteVersion(source, version) {
+            if (!confirm(`Are you sure you want to delete ${source} v${version}?`)) return;
+            try {
+                const res = await fetch(`/versions/${source}/${version}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    fetchVersions();
+                    showNotification('success', 'Version Deleted', `${source} v${version} has been removed.`);
+                } else {
+                    showNotification('error', 'Deletion Failed', data.message);
+                }
+            } catch (err) {
+                console.error(err);
+                showNotification('error', 'Deletion Failed', 'An error occurred while deleting the version.');
+            }
+        }
+
+        async function viewVersionData(source, version) {
+            try {
+                showNotification('info', 'Loading Data', `Fetching ${source} v${version} data...`, 2000);
+
+                const res = await fetch(`/versions/${source}/${version}/data`);
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    const title = `${source.replace('_', ' ').toUpperCase()} v${version} - Preview`;
+                    const subtitle = `Showing first 50 of ${data.total_rows} total records`;
+
+                    let tableHtml = `
+                        <div style="margin-bottom: 1rem; padding: 0.75rem; background: rgba(14, 165, 233, 0.1); border-radius: 8px; border-left: 3px solid var(--accent);">
+                            <div style="font-size: 0.85rem; color: var(--accent); font-weight: 600;">${subtitle}</div>
+                        </div>
+                        <div style="max-height: 500px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--border);">
+                            <table style="font-size: 0.8rem; width: 100%; border-collapse: collapse;">
+                                <thead style="position: sticky; top: 0; background: var(--surface); z-index: 10; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                                    <tr>
+                                        ${data.columns.map(c => `
+                                            <th style="padding: 12px; text-align: left; border-bottom: 2px solid var(--accent); font-weight: 600; text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.5px; white-space: nowrap;">
+                                                ${c}
+                                            </th>
+                                        `).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.data.map((row, idx) => `
+                                        <tr style="transition: background 0.2s; ${idx % 2 === 0 ? 'background: rgba(255,255,255,0.02);' : ''}">
+                                            ${data.columns.map(c => `
+                                                <td style="padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem;">
+                                                    ${row[c] !== null && row[c] !== undefined ? row[c] : '<span style="color: var(--text-dim); font-style: italic;">null</span>'}
+                                                </td>
+                                            `).join('')}
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top: 1rem; padding: 0.75rem; background: rgba(255,255,255,0.03); border-radius: 8px; font-size: 0.75rem; color: var(--text-dim); text-align: center;">
+                            <i data-lucide="info" style="width: 14px; display: inline; margin-right: 4px;"></i>
+                            Scroll to view all columns and rows
+                        </div>
+                    `;
+
+                    showModal(title, tableHtml);
+                    lucide.createIcons();
+                    showNotification('success', 'Data Loaded', `Successfully loaded ${data.data.length} records.`, 2000);
+                } else {
+                    showNotification('error', 'Load Failed', data.message || 'Failed to load version data.');
+                }
+            } catch (err) {
+                console.error('Error viewing version data:', err);
+                showNotification('error', 'Connection Error', 'Failed to fetch version data from server.');
+            }
+        }
+
+        // --- STEP 2: ENTITY RESOLUTION ---
+
+        // Populate version selectors
+        async function populateVersionSelectors() {
+            try {
+                const res = await fetch('/versions');
+                const versions = await res.json();
+
+                // Populate Financial selector
+                const financialSelect = document.getElementById('financial-version-select');
+                const financialVersions = versions['financial'] || [];
+                financialSelect.innerHTML = '<option value="">Select version...</option>' +
+                    financialVersions.map((v, idx) => {
+                        const isLatest = idx === financialVersions.length - 1;
+                        return `<option value="${v.version}" ${isLatest ? 'selected' : ''}>
+                            v${v.version} - ${v.record_count} records ${isLatest ? '(LATEST)' : ''}
+                        </option>`;
+                    }).join('');
+
+                // Populate Supply Chain selector
+                const supplyChainSelect = document.getElementById('supply-chain-version-select');
+                const supplyChainVersions = versions['supply_chain'] || [];
+                supplyChainSelect.innerHTML = '<option value="">Select version...</option>' +
+                    supplyChainVersions.map((v, idx) => {
+                        const isLatest = idx === supplyChainVersions.length - 1;
+                        return `<option value="${v.version}" ${isLatest ? 'selected' : ''}>
+                            v${v.version} - ${v.record_count} records ${isLatest ? '(LATEST)' : ''}
+                        </option>`;
+                    }).join('');
+
+                lucide.createIcons();
+            } catch (err) {
+                console.error('Error populating version selectors:', err);
+            }
+        }
+
+        // Run ML Matching
+        async function runMLMatching() {
+            const financialVersion = document.getElementById('financial-version-select').value;
+            const supplyChainVersion = document.getElementById('supply-chain-version-select').value;
+
+            if (!financialVersion || !supplyChainVersion) {
+                showNotification('error', 'Version Selection Required', 'Please select both Financial and Supply Chain versions before running ML matching.');
+                return;
+            }
+
+            const btn = document.getElementById('run-ml-matching-btn');
+            const statusDiv = document.getElementById('ml-matching-status');
+
+            // Show loading state
+            btn.disabled = true;
+            btn.innerHTML = '<i data-lucide="loader-2" class="spinning" style="width:18px; animation: spin 1s linear infinite;"></i> Running ML Analysis...';
+            statusDiv.style.display = 'block';
+            statusDiv.innerHTML = `
+                <div style="padding: 1rem; background: rgba(249, 115, 22, 0.1); border-radius: 12px; border: 1px solid rgba(249, 115, 22, 0.3);">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <i data-lucide="loader-2" class="spinning" style="width: 24px; height: 24px; color: var(--warning); animation: spin 1s linear infinite;"></i>
+                        <div>
+                            <div style="font-weight: 600; color: var(--warning);">ML Matching in Progress</div>
+                            <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">
+                                Analyzing Financial v${financialVersion} and Supply Chain v${supplyChainVersion}...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+
+            try {
+                const res = await fetch('/resolve/ml-match', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        financial_version: parseInt(financialVersion),
+                        supply_chain_version: parseInt(supplyChainVersion)
+                    })
+                });
+
+                const data = await res.json();
+
+                // Reset button
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="zap" style="width:18px;"></i> Run ML Matching';
+                lucide.createIcons();
+
+                if (data.status === 'success') {
+                    statusDiv.innerHTML = `
+                        <div style="padding: 1rem; background: rgba(16, 185, 129, 0.1); border-radius: 12px; border: 1px solid rgba(16, 185, 129, 0.3);">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <i data-lucide="check-circle" style="width: 24px; height: 24px; color: var(--success);"></i>
+                                <div>
+                                    <div style="font-weight: 600; color: var(--success);">ML Matching Complete</div>
+                                    <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">
+                                        Found ${data.matches.length} potential matches. Review and approve below.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    // Show statistics
+                    document.getElementById('match-statistics').style.display = 'block';
+                    document.getElementById('total-matches').textContent = data.matches.length;
+                    const avgConf = data.matches.reduce((sum, m) => sum + m.confidence, 0) / data.matches.length;
+                    document.getElementById('avg-confidence').textContent = (avgConf * 100).toFixed(1) + '%';
+
+                    // Render candidates
+                    renderMLCandidates(data.matches);
+
+                    showNotification('success', 'ML Matching Complete', `Found ${data.matches.length} potential entity matches for review.`);
+                } else {
+                    statusDiv.innerHTML = `
+                        <div style="padding: 1rem; background: rgba(239, 68, 68, 0.1); border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <i data-lucide="alert-circle" style="width: 24px; height: 24px; color: var(--error);"></i>
+                                <div>
+                                    <div style="font-weight: 600; color: var(--error);">ML Matching Failed</div>
+                                    <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">
+                                        ${data.message || 'An error occurred during matching.'}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    showNotification('error', 'ML Matching Failed', data.message || 'An error occurred.');
+                }
+
+                lucide.createIcons();
+            } catch (err) {
+                console.error('ML Matching error:', err);
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="zap" style="width:18px;"></i> Run ML Matching';
+                statusDiv.innerHTML = `
+                    <div style="padding: 1rem; background: rgba(239, 68, 68, 0.1); border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <i data-lucide="alert-circle" style="width: 24px; height: 24px; color: var(--error);"></i>
+                            <div>
+                                <div style="font-weight: 600; color: var(--error);">Connection Error</div>
+                                <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">
+                                    Failed to connect to ML matching service.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                showNotification('error', 'Connection Error', 'Failed to run ML matching.');
+                lucide.createIcons();
+            }
+        }
+
+        // Debounce timer
+        let searchDebounceTimer;
+
+        // Search names for type-ahead
+        async function searchCanonicalNames(el, idx, source = null) {
+            const query = el.value.trim();
+            const resultsId = source ? `search-results-${source}-${idx}` : `search-results-${idx}`;
+            const resultsDiv = document.getElementById(resultsId);
+
+            if (query.length < 2) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+
+            const finVer = document.getElementById('financial-version-select').value;
+            const scVer = document.getElementById('supply-chain-version-select').value;
+
+            try {
+                let url = `/resolve/search-names?query=${encodeURIComponent(query)}&financial_version=${finVer}&supply_chain_version=${scVer}`;
+                if (source) url += `&source=${source === 'sc' ? 'supply_chain' : 'financial'}`;
+
+                const res = await fetch(url);
+                const names = await res.json();
+
+                if (names.length > 0) {
+                    resultsDiv.innerHTML = names.map(name => `
+                        <div class="search-result-item" onclick="selectSearchName('${idx}', '${name.replace(/'/g, "\\'")}', '${source || ''}')" 
+                             style="padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--border); transition: 0.2s;">
+                            ${name}
+                        </div>
+                    `).join('');
+                    resultsDiv.style.display = 'block';
+                } else {
+                    resultsDiv.style.display = 'none';
+                }
+            } catch (err) {
+                console.error('Search error:', err);
+            }
+        }
+
+        function selectSearchName(idx, name, source = '') {
+            const inputId = source ? `${source}-name-${idx}` : `canonical-${idx}`;
+            const input = document.getElementById(inputId);
+            if (input) input.value = name;
+
+            const resultsId = source ? `search-results-${source}-${idx}` : `search-results-${idx}`;
+            const resultsDiv = document.getElementById(resultsId);
+            if (resultsDiv) resultsDiv.style.display = 'none';
+        }
+
+        function debounceSearchCompaniesValue(el, idx, source = null) {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => searchCanonicalNames(el, idx, source), 300);
+        }
+
+        // Deduped and Enhanced Entity Resolution Functions (Step 2)
+        async function clearAllResolutions() {
+            if (!confirm("Are you sure you want to PERMANENTLY delete ALL resolution mappings? This cannot be undone.")) return;
+            try {
+                const res = await fetch('/resolve/clear', { method: 'POST' });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showNotification('success', 'System Purged', 'All resolution data, master logs, and database mappings have been cleared.');
+                    fetchMappingList();
+                    fetchMasterLog();
+                    document.getElementById('resolution-candidates').innerHTML = '';
+                    document.getElementById('waterfall-display').innerHTML = '<div style="text-align: center; padding: 2rem 1rem; color: var(--text-dim);"><i data-lucide="mouse-pointer-2" style="width: 48px; opacity: 0.2;"></i><p style="font-size: 0.85rem; margin-top: 1rem;">Select an entity to visualize its clustering hierarchy.</p></div>';
+                    lucide.createIcons();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        async function editCanonicalInWaterfall(entityId, currentName) {
+            const newName = prompt("Edit Golden Record (Canonical) Name:", currentName);
+            if (!newName || newName === currentName) return;
+
+            try {
+                const res = await fetch('/resolve/rename', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ entity_id: entityId, new_name: newName })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showNotification('success', 'Name Updated', `Golden Record updated to "${newName}"`);
+                    fetchMappingList();
+                    fetchMasterLog();
+                    renderWaterfall(newName);
+                }
+            } catch (err) {
+                console.error('Rename failed:', err);
+                showNotification('error', 'Update Failed', 'Failed to update canonical name.');
+            }
+        }
+
+        function setAsCanonical(idx, source) {
+            // Update UI: check the clicked, uncheck others
+            document.querySelectorAll(`.tick-${idx}`).forEach(el => {
+                el.style.color = 'var(--text-dim)';
+                el.setAttribute('data-selected', 'false');
+            });
+            const activeTick = document.getElementById(`tick-${source}-${idx}`);
+            if (activeTick) {
+                activeTick.style.color = 'var(--success)';
+                activeTick.setAttribute('data-selected', 'true');
+            }
+
+            // Visual feedback on the parent box
+            document.getElementById(`box-sc-${idx}`).style.borderColor = source === 'sc' ? 'var(--success)' : 'transparent';
+            document.getElementById(`box-fin-${idx}`).style.borderColor = source === 'fin' ? 'var(--accent)' : 'transparent';
+        }
+
+        // Render ML Candidates with enhanced UI
+        function renderMLCandidates(matches) {
+            const container = document.getElementById('resolution-candidates');
+
+            if (!matches || matches.length === 0) {
+                container.innerHTML = `<div style="text-align: center; padding: 3rem 1rem; color: var(--text-dim);"><i data-lucide="inbox" style="width: 48px; height: 48px; margin-bottom: 1rem; opacity: 0.3;"></i><p>No matches found.</p></div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = matches.map((match, idx) => {
+                const confidenceColor = match.confidence > 0.8 ? 'var(--success)' : match.confidence > 0.5 ? 'var(--warning)' : 'var(--error)';
+                // Default SC as major node if not specified
+                return `
+                    <div id="ml-card-${idx}" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; transition: all 0.3s; position: relative; margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <span style="background: ${confidenceColor}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: bold;">${(match.confidence * 100).toFixed(0)}% Match</span>
+                            <span style="color: var(--text-dim); font-size: 0.75rem;">${match.reason || 'Similarity'}</span>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.75rem; align-items: start; margin-bottom: 1.5rem;">
+                            <!-- Supply Chain Source -->
+                            <div id="box-sc-${idx}" style="background: rgba(34, 197, 94, 0.05); padding: 0.75rem; border-radius: 12px; border: 2px solid var(--success); position: relative; transition: border 0.3s;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <div style="font-size: 0.55rem; color: var(--success); text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px;">Supply Chain</div>
+                                    <div style="display: flex; align-items: center; gap: 4px; cursor: pointer;" onclick="setAsCanonical(${idx}, 'sc')">
+                                        <span style="font-size: 0.5rem; color: var(--text-dim); text-transform: uppercase;">Major Node</span>
+                                        <i id="tick-sc-${idx}" data-lucide="check-circle" class="tick-${idx}" data-selected="true"
+                                           style="width: 14px; height: 14px; color: var(--success);"></i>
+                                    </div>
+                                </div>
+                                <div style="position: relative;">
+                                    <input type="text" id="sc-name-${idx}" class="input-minimal" value="${match.supply_chain.corporate_name_s1.replace(/"/g, '&quot;')}" 
+                                           oninput="debounceSearchCompaniesValue(this, ${idx}, 'sc')"
+                                           style="width: 100%; background: transparent; border: none; font-weight: 600; font-size: 0.9rem; color: white; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.1);">
+                                    <div id="search-results-sc-${idx}" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--success); z-index: 100; max-height: 150px; overflow-y: auto; border-radius: 0 0 8px 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.5);"></div>
+                                </div>
+                            </div>
+                            
+                            <div style="display: flex; align-items: center; height: 60px;"><i data-lucide="repeat" style="width: 16px; color: var(--text-dim); opacity: 0.5;"></i></div>
+                            
+                            <!-- Financial Source -->
+                            <div id="box-fin-${idx}" style="background: rgba(14, 165, 233, 0.05); padding: 0.75rem; border-radius: 12px; border: 2px solid transparent; position: relative; transition: border 0.3s;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <div style="font-size: 0.55rem; color: var(--accent); text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px;">Financial</div>
+                                    <div style="display: flex; align-items: center; gap: 4px; cursor: pointer;" onclick="setAsCanonical(${idx}, 'fin')">
+                                        <span style="font-size: 0.5rem; color: var(--text-dim); text-transform: uppercase;">Major Node</span>
+                                        <i id="tick-fin-${idx}" data-lucide="check-circle" class="tick-${idx}" data-selected="false"
+                                           style="width: 14px; height: 14px; color: var(--text-dim);"></i>
+                                    </div>
+                                </div>
+                                <div style="position: relative;">
+                                    <input type="text" id="fin-name-${idx}" class="input-minimal" value="${match.financial.corporate_name_s2.replace(/"/g, '&quot;')}" 
+                                           oninput="debounceSearchCompaniesValue(this, ${idx}, 'fin')"
+                                           style="width: 100%; background: transparent; border: none; font-weight: 600; font-size: 0.9rem; color: white; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.1);">
+                                    <div id="search-results-fin-${idx}" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--accent); z-index: 100; max-height: 150px; overflow-y: auto; border-radius: 0 0 8px 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.5);"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                            <button class="btn btn-primary" onclick="approveMatch(${idx})" style="padding: 10px; font-size: 0.8rem; background: var(--success); font-weight: bold; letter-spacing: 1px;">APPROVE & SYNC</button>
+                            <button class="btn" onclick="rejectMatch(${idx})" style="padding: 10px; font-size: 0.8rem; background: rgba(239, 68, 68, 0.1); color: var(--error);">REJECT CANDIDATE</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // Approve Match (HITL)
+        async function approveMatch(idx) {
+            const scName = document.getElementById(`sc-name-${idx}`).value.trim();
+            const finName = document.getElementById(`fin-name-${idx}`).value.trim();
+
+            // Determine canonical from the major node selection
+            let canonical = "";
+            const isScMajor = document.getElementById(`tick-sc-${idx}`).getAttribute('data-selected') === 'true';
+            const isFinMajor = document.getElementById(`tick-fin-${idx}`).getAttribute('data-selected') === 'true';
+
+            if (isScMajor) {
+                canonical = scName;
+            } else if (isFinMajor) {
+                canonical = finName;
+            }
+
+            if (!canonical) {
+                showNotification('error', 'Major Node Required', 'Please ensure a major node is selected and named.');
+                return;
+            }
+
+            const finVer = document.getElementById('financial-version-select').value;
+            const scVer = document.getElementById('supply-chain-version-select').value;
+
+            try {
+                showNotification('info', 'Linking...', 'Processing approval and link...', 1000);
+
+                // Link SC record
+                await fetch('/resolve/link', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        raw_name: scName,
+                        canonical_name: canonical,
+                        data_source: 'supply_chain',
+                        financial_version: parseInt(finVer),
+                        supply_chain_version: parseInt(scVer)
+                    })
+                });
+
+                // Link Fin record
+                await fetch('/resolve/link', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        raw_name: finName,
+                        canonical_name: canonical,
+                        data_source: 'financial',
+                        financial_version: parseInt(finVer),
+                        supply_chain_version: parseInt(scVer)
+                    })
+                });
+
+                showNotification('success', 'Approved & Linked', `"${canonical}" has been added to the Master Log.`);
+
+                // Refresh mapping
+                fetchMappingList();
+                fetchMasterLog();
+                renderWaterfall(canonical);
+
+                // Remove the approved match from the list
+                const matchCard = document.getElementById(`ml-card-${idx}`);
+                if (matchCard) {
+                    matchCard.style.animation = 'slideOutUp 0.3s ease';
+                    setTimeout(() => matchCard.remove(), 300);
+                }
+
+                // Update statistics
+                const totalMatches = document.getElementById('total-matches');
+                if (totalMatches) totalMatches.textContent = Math.max(0, parseInt(totalMatches.textContent) - 1);
+
+            } catch (err) {
+                console.error('Approval failed', err);
+                showNotification('error', 'Approval Failed', 'Failed to link the entities.');
+            }
+        }
+
+        // Reject Match
+        function rejectMatch(idx) {
+            const card = document.getElementById(`canonical-${idx}`).closest('div[style*="background: rgba"]');
+            if (card) {
+                card.style.opacity = '0';
+                setTimeout(() => card.remove(), 300);
+
+                // Update statistics
+                const totalMatches = document.getElementById('total-matches');
+                if (totalMatches) totalMatches.textContent = parseInt(totalMatches.textContent) - 1;
+
+                showNotification('info', 'Match Rejected', 'The suggested match has been rejected.');
+            }
+        }
+
+        async function fetchMappingList() {
+            const res = await fetch('/mapping');
+            const data = await res.json();
+            document.getElementById('mapping-list-body').innerHTML = data.map(r => `
+                <tr style="cursor:pointer;" onclick="renderWaterfall('${r.canonical_name.replace(/'/g, "\\'")}')">
+                    <td><code>${r.raw_name}</code></td>
+                    <td><b style="color:var(--accent)">${r.canonical_name}</b></td>
+                    <td><span style="font-family:monospace; opacity:0.7; font-size: 0.7rem;">${r.entity_id}</span></td>
+                    <td style="text-align: right; display: flex; gap: 4px; justify-content: flex-end;">
+                        <button class="action-btn" onclick="event.stopPropagation(); renderWaterfall('${r.canonical_name.replace(/'/g, "\\'")}')" title="View Waterfall"><i data-lucide="eye" style="width:12px;"></i></button>
+                        <button class="action-btn" style="color:var(--error); background:rgba(239, 68, 68, 0.1);" onclick="event.stopPropagation(); deleteMappingConnection('${r.raw_name.replace(/'/g, "\\'")}')" title="Remove Linkage"><i data-lucide="trash-2" style="width:12px;"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        async function deleteMappingConnection(rawName) {
+            if (!confirm(`Permanently remove linkage for "${rawName}"? Record will return to AI suggestions.`)) return;
+            try {
+                const res = await fetch(`/resolve/delete?raw_name=${encodeURIComponent(rawName)}`, { method: 'POST' });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showNotification('success', 'Mapping Removed', `Linkage for ${rawName} deleted.`);
+                    fetchMappingList();
+                    fetchMasterLog();
+                    fetchCandidates();
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        let masterLogData = [];
+        let expandedMasterId = null;
+
+        async function fetchMasterLog() {
+            try {
+                const res = await fetch('/resolve/master-links');
+                masterLogData = await res.json();
+                renderMasterLog();
+            } catch (err) { console.error(err); }
+        }
+
+        function toggleMasterLogExpansion(entityId) {
+            expandedMasterId = expandedMasterId === entityId ? null : entityId;
+            renderMasterLog();
+        }
+
+        function renderMasterLog() {
+            const container = document.getElementById('master-resolution-log');
+            if (!masterLogData || masterLogData.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.8rem;">No entries in Master Log.</div>';
+                return;
+            }
+            container.innerHTML = masterLogData.map(entry => {
+                const isExpanded = expandedMasterId === entry.entity_id;
+                return `
+                    <div style="background: ${isExpanded ? 'rgba(14, 165, 233, 0.1)' : 'rgba(255,255,255,0.03)'}; 
+                                border: 1px solid ${isExpanded ? 'var(--accent)' : 'var(--border)'}; 
+                                border-radius: 12px; padding: 1rem; cursor: pointer; transition: all 0.2s;
+                                margin-bottom: 0.5rem;" 
+                         onclick="if(event.target.tagName !== 'INPUT' && event.target.tagName !== 'BUTTON') toggleMasterLogExpansion('${entry.entity_id}')">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: ${isExpanded ? '1rem' : '4px'};">
+                            <div style="display: flex; flex-direction: column;">
+                                <b style="color: var(--accent); font-size: 0.9rem;">${entry.canonical_name}</b>
+                                <span style="font-size: 0.65rem; color: var(--text-dim); font-family: 'JetBrains Mono';">${entry.entity_id}</span>
+                            </div>
+                            <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" style="width: 16px; color: var(--text-dim);"></i>
+                        </div>
+                        
+                        ${isExpanded ? `
+                            <div style="border-top: 1px solid rgba(14, 165, 233, 0.2); padding-top: 1rem; margin-top: 0.5rem;">
+                                <div style="margin-bottom: 1rem;">
+                                    <label style="display: block; font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; margin-bottom: 6px;">Update Golden Record Name</label>
+                                    <div style="position: relative;">
+                                        <input type="text" id="canonical-master-${entry.entity_id}" class="input" value="${entry.canonical_name}" 
+                                               oninput="debounceSearchCompaniesValue(this, 'master-${entry.entity_id}')"
+                                               style="width: 100%; font-size: 0.85rem; padding: 8px 12px; border-color: var(--accent);">
+                                        <div id="search-results-master-${entry.entity_id}" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--accent); z-index: 100; max-height: 150px; overflow-y: auto;"></div>
+                                    </div>
+                                    <button class="btn btn-primary" style="margin-top: 8px; width: 100%; font-size: 0.75rem; padding: 8px;"
+                                            onclick="saveMasterCanonicalName('${entry.entity_id}', '${entry.canonical_name.replace(/'/g, "\\'")}')">
+                                        Update Golden Record
+                                    </button>
+                                </div>
+                                
+                                <div>
+                                    <label style="display: block; font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; margin-bottom: 6px;">Consolidated Aliases (${entry.aliases.length})</label>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                        ${entry.aliases.map(a => `
+                                            <span style="font-size: 0.75rem; background: rgba(255,255,255,0.05); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border);">
+                                                ${a}
+                                            </span>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                                
+                                <div style="margin-top: 1rem; display: flex; gap: 8px;">
+                                    <button class="btn" style="flex: 1; font-size: 0.75rem; background: rgba(14, 165, 233, 0.1); color: var(--accent);"
+                                            onclick="renderWaterfall('${entry.canonical_name.replace(/'/g, "\\'")}')">
+                                        <i data-lucide="layers" style="width: 12px;"></i> View Waterfall
+                                    </button>
+                                </div>
+                            </div>
+                        ` : `
+                            <div style="font-size: 0.7rem; color: var(--text-dim); display: flex; align-items: center; gap: 4px;">
+                                <i data-lucide="link-2" style="width: 10px;"></i> ${entry.aliases.length} aliases detected
+                            </div>
+                        `}
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        async function saveMasterCanonicalName(entityId, oldName) {
+            const input = document.getElementById(`canonical-master-${entityId}`);
+            const newName = input.value.trim();
+            if (!newName || newName === oldName) return;
+
+            try {
+                showNotification('info', 'Updating...', 'Updating Golden Record name...', 1000);
+                const res = await fetch('/resolve/rename', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ entity_id: entityId, new_name: newName })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showNotification('success', 'Golden Record Updated', `Successfully renamed to "${newName}"`);
+                    fetchMasterLog(); // Refresh log
+                    renderWaterfall(newName); // Update waterfall if open
+                }
+            } catch (err) {
+                console.error('Rename failed:', err);
+                showNotification('error', 'Update Failed', 'Failed to update canonical name.');
+            }
+        }
+
+        async function renderWaterfall(canonicalName) {
+            currentWaterfallName = canonicalName;
+            try {
+                const res = await fetch(`/resolve/waterfall?canonical_name=${encodeURIComponent(canonicalName)}`);
+                const data = await res.json();
+                if (data.error) {
+                    document.getElementById('waterfall-display').innerHTML = `<div style="padding: 2rem; color: var(--error);">${data.error}</div>`;
+                    return;
+                }
+                const container = document.getElementById('waterfall-display');
+                container.innerHTML = `
+                    <div class="step success" style="margin-bottom: 1rem; background: rgba(34, 197, 94, 0.1); border: 1px solid var(--success); cursor: help;" 
+                         ondblclick="editCanonicalInWaterfall('${data.entity_id}', '${data.canonical_name.replace(/'/g, "\\'")}')" title="Double click to edit">
+                        <div class="step-icon" style="background: var(--success);">★</div>
+                        <div class="step-content">
+                            <div style="font-weight:700; color:#fff; font-size:1.1rem;">${data.canonical_name}</div>
+                            <div style="font-size:0.75rem; color:rgba(255,255,255,0.7);">Golden Record | ID: ${data.entity_id}</div>
+                        </div>
+                    </div>
+                    <div style="margin-left: 20px; border-left: 2px dashed var(--border); padding-left: 1rem;">
+                        ${data.aliases.map(a => `<div class="step"><div class="step-icon" style="width:12px; height:12px; background:var(--accent);"></div><div class="step-content"><div style="font-size:0.85rem;">${a}</div></div></div>`).join('')}
+                    </div>
+                    <div style="margin-top:1rem; padding:10px; background:rgba(255,255,255,0.03); border-radius:8px; font-size:0.8rem; color:var(--text-dim);">
+                        ${data.summary || 'Strategic enrichment pending.'}
+                    </div>
+                `;
+                lucide.createIcons();
+                document.getElementById('enrich-company-name').value = canonicalName;
+                document.getElementById('history-company-name').value = canonicalName;
+            } catch (err) { console.error(err); }
+        }
+
+        // --- STEP 3: ENRICHES ---
+        let selectedEnrichEntity = null;
+        let enrichSearchDebounce;
+
+        async function debounceEnrichSearch(el) {
+            clearTimeout(enrichSearchDebounce);
+            enrichSearchDebounce = setTimeout(() => searchEnrichEntities(el.value), 300);
+        }
+
+        async function searchEnrichEntities(query) {
+            const resultsDiv = document.getElementById('enrich-search-results');
+            if (query.length < 2) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+
+            try {
+                const res = await fetch(`/search/all?query=${encodeURIComponent(query)}`);
+                const data = await res.json();
+
+                if (data.length > 0) {
+                    resultsDiv.innerHTML = data.map(item => `
+                        <div class="search-result-item" onclick="selectEnrichEntity('${item.entity_id}', '${item.canonical_name.replace(/'/g, "\\'")}')" 
+                             style="padding: 12px; cursor: pointer; border-bottom: 1px solid var(--border); transition: 0.2s; display: flex; align-items: center; gap: 10px;">
+                            <i data-lucide="shield-check" style="width: 16px; color: var(--accent);"></i>
+                            <div>
+                                <div style="font-weight: 600; font-size: 0.9rem; color: white;">${item.canonical_name}</div>
+                                <div style="font-size: 0.7rem; color: var(--text-dim);">Resolved Entity | ${item.entity_id}</div>
+                            </div>
+                        </div>
+                    `).join('');
+                    resultsDiv.style.display = 'block';
+                    lucide.createIcons();
+                } else {
+                    resultsDiv.style.display = 'none';
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        function selectEnrichEntity(id, name) {
+            selectedEnrichEntity = { id, name };
+            document.getElementById('enrich-company-name').value = name;
+            document.getElementById('enrich-search-results').style.display = 'none';
+            document.getElementById('enrich-btn').disabled = false;
+            // Hide status if it was showing a previous failure
+            document.getElementById('enrich-status-mini').style.display = 'none';
+        }
+
+        async function runFullEnrichment() {
+            if (!selectedEnrichEntity) return;
+
+            const btn = document.getElementById('enrich-btn');
+            const progressContainer = document.getElementById('enrich-progress-container');
+            const gridEl = document.getElementById('enrichment-results-grid');
+            const progressBar = document.getElementById('enrich-progress-bar');
+            const statusText = document.getElementById('enrich-status-text');
+            const logDiv = document.getElementById('enrich-log');
+
+            function addLog(msg) {
+                const time = new Date().toLocaleTimeString();
+                logDiv.innerHTML += `<div><span style="color:var(--accent)">[${time}]</span> ${msg}</div>`;
+                logDiv.scrollTop = logDiv.scrollHeight;
+            }
+
+            try {
+                btn.disabled = true;
+                progressContainer.style.display = 'block';
+                document.getElementById('enrich-status-mini').style.display = 'flex';
+                logDiv.innerHTML = "";
+
+                addLog(`Targeting: ${selectedEnrichEntity.name}`);
+                progressBar.style.width = "20%";
+                statusText.innerText = "Connecting to Tavily & Web Search...";
+                addLog("Initiating multi-query web harvest...");
+
+                progressBar.style.width = "40%";
+                statusText.innerText = "Harvesting Web Data...";
+                addLog("Searching SWOT, News, and Market Sentiment...");
+
+                const res = await fetch('/enrich/trigger', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        entity_id: selectedEnrichEntity.id,
+                        canonical_name: selectedEnrichEntity.name
+                    })
+                });
+
+                progressBar.style.width = "70%";
+                statusText.innerText = "Synthesizing AI Intelligence (Groq)...";
+                addLog("Processing harvested context through LLM reasoning...");
+
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    progressBar.style.width = "100%";
+                    statusText.innerText = "Enrichment Complete!";
+                    addLog("Intelligence stored in Milvus.");
+
+                    setTimeout(() => {
+                        progressContainer.style.display = 'none';
+                        document.getElementById('enrich-status-mini').style.display = 'none';
+                        renderEnrichedResult(data.data);
+                        fetchEnrichedList();
+                        btn.disabled = false;
+                    }, 1000);
+                } else {
+                    throw new Error(data.message);
+                }
+
+            } catch (err) {
+                console.error("Enrichment Exception:", err);
+                statusText.innerText = "Enrichment Failed";
+                addLog(`<span style="color:var(--error)">Error: ${err.message}</span>`);
+                btn.disabled = false;
+                showNotification('error', 'Enrichment Failed', err.message);
+                // The mini-status stays visible to show the "Failed" state clearly
+            }
+        }
+
+        async function deleteEnrichmentData(entityId, entityName) {
+            if (!confirm(`Delete all enrichment data for ${entityName} from Vector storage?`)) return;
+
+            try {
+                const res = await fetch('/enrich/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        entity_id: entityId,
+                        canonical_name: entityName
+                    })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    showNotification('success', 'Data Deleted', 'Enrichment results removed.');
+                    fetchEnrichedList();
+                    // If the current search matched this entity, clear it
+                    if (selectedEnrichEntity && selectedEnrichEntity.id === entityId) {
+                        document.getElementById('enrich-company-name').value = "";
+                        selectedEnrichEntity = null;
+                        document.getElementById('enrich-btn').disabled = true;
+                    }
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        async function fetchEnrichedList() {
+            try {
+                const res = await fetch('/enrich/list');
+                const data = await res.json();
+
+                // Update Badge
+                document.getElementById('enrich-count-badge').textContent = data.length;
+
+                const listEl = document.getElementById('enriched-list');
+                const gridEl = document.getElementById('enrichment-results-grid');
+
+                // Sidebar List
+                listEl.innerHTML = data.map(item => `
+                    <div style="padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between;" 
+                         onclick="focusEnrichmentCard('${item.entity_id}')">
+                        <div>
+                            <div style="font-weight: 600; color: white;">${item.corporate_name}</div>
+                            <div style="font-size: 0.65rem; color: var(--text-dim);">${item.industry_sector}</div>
+                        </div>
+                        <i data-lucide="chevron-right" style="width: 14px; color: var(--success);"></i>
+                    </div>
+                `).join('');
+                if (data.length === 0) listEl.innerHTML = `<div style="text-align:center; color: var(--text-dim); font-size: 0.8rem; padding: 1rem;">No enriched data found.</div>`;
+
+                // Main Grid Cards
+                gridEl.innerHTML = "";
+                for (const item of data) {
+                    try {
+                        const meta = JSON.parse(item.metadata_json || '{}');
+                        const cardHtml = createEnrichedCardHtml({
+                            entity_id: item.entity_id,
+                            corporate_name_canonical: item.corporate_name,
+                            industry_sector: item.industry_sector,
+                            annual_revenue: meta.annual_revenue || 0,
+                            market_sentiment: meta.market_sentiment || 'neutral',
+                            brief_summary: meta.brief_summary || 'No summary.',
+                            swot_analysis: meta.swot_analysis || {},
+                            llm_signature: meta.llm_signature || 'Unknown Agent',
+                            intelligence_sources: meta.intelligence_sources || []
+                        });
+                        gridEl.innerHTML += cardHtml;
+                    } catch (e) {
+                        console.error("Error parsing metadata for", item.entity_id, e);
+                    }
+                }
+
+                lucide.createIcons();
+            } catch (err) { console.error(err); }
+        }
+
+        function createEnrichedCardHtml(data) {
+            const links = data.intelligence_sources || [];
+            const linksHtml = links.map(link => `
+                <a href="${link}" target="_blank" class="chat-link" style="font-size: 0.8rem; display: flex; align-items: center; gap: 6px;">
+                    <i data-lucide="external-link" style="width: 12px;"></i> ${link.length > 50 ? link.substring(0, 47) + '...' : link}
+                </a>
+            `).join('');
+
+            const revenueNum = Number(data.annual_revenue) || 0;
+            const revenueStr = revenueNum >= 1e9 ?
+                `$${(revenueNum / 1e9).toFixed(1)}B Rev` :
+                `$${(revenueNum / 1e6).toFixed(1)}M Rev`;
+
+            return `
+                <div id="enrich-card-${data.entity_id}" class="enrichment-card" style="background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.5rem; position: relative; animation: fadeIn 0.5s ease;">
+                    <button class="btn" style="position: absolute; top: 1rem; right: 1rem; background: rgba(239, 68, 68, 0.1); color: var(--error); padding: 4px 8px; font-size: 0.65rem;" 
+                            onclick="deleteEnrichmentData('${data.entity_id}', '${data.corporate_name_canonical.replace(/'/g, "\\'")}')">
+                        <i data-lucide="trash-2" style="width: 12px;"></i>
+                    </button>
+                    
+                    <div style="display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div style="min-width: 48px; height: 48px; background: linear-gradient(135deg, var(--accent) 0%, #3b82f6 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
+                            <i data-lucide="globe" style="width: 24px; height: 24px; color: white;"></i>
+                        </div>
+                        <div>
+                            <h3 style="margin: 0; color: white; font-size: 1.25rem;">${data.corporate_name_canonical}</h3>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px;">
+                                <span class="badge financial">${data.industry_sector}</span>
+                                <span class="badge ${data.market_sentiment === 'positive' ? 'successful' : data.market_sentiment === 'negative' ? 'rejected' : 'financial'}">${data.market_sentiment.toUpperCase()}</span>
+                                <span style="color: var(--success); font-weight: 600; font-size: 0.8rem;">${revenueStr}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 1.5rem;">
+                        <p style="line-height: 1.5; color: var(--text-dim); font-size: 0.85rem; margin: 0;">${data.brief_summary}</p>
+                    </div>
+
+                    <!-- SWOT Quadrants -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div style="background: rgba(34, 197, 94, 0.03); border: 1px solid rgba(34, 197, 94, 0.2); border-radius: 12px; padding: 1rem;">
+                            <h4 style="color: var(--success); margin-bottom: 0.5rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;">Strengths</h4>
+                            <ul style="font-size: 0.75rem; padding-left: 15px; color: var(--text-dim); margin: 0;">
+                                ${(data.swot_analysis?.strengths || []).map(s => `<li>${s}</li>`).join('')}
+                                ${(!data.swot_analysis?.strengths || data.swot_analysis.strengths.length === 0) ? '<li>No data</li>' : ''}
+                            </ul>
+                        </div>
+                        <div style="background: rgba(239, 68, 68, 0.03); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 12px; padding: 1rem;">
+                            <h4 style="color: var(--error); margin-bottom: 0.5rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;">Weaknesses</h4>
+                            <ul style="font-size: 0.75rem; padding-left: 15px; color: var(--text-dim); margin: 0;">
+                                ${(data.swot_analysis?.weaknesses || []).map(w => `<li>${w}</li>`).join('')}
+                                ${(!data.swot_analysis?.weaknesses || data.swot_analysis.weaknesses.length === 0) ? '<li>No data</li>' : ''}
+                            </ul>
+                        </div>
+                        <div style="background: rgba(14, 165, 233, 0.03); border: 1px solid rgba(14, 165, 233, 0.2); border-radius: 12px; padding: 1rem;">
+                            <h4 style="color: var(--accent); margin-bottom: 0.5rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;">Opportunities</h4>
+                            <ul style="font-size: 0.75rem; padding-left: 15px; color: var(--text-dim); margin: 0;">
+                                ${(data.swot_analysis?.opportunities || []).map(o => `<li>${o}</li>`).join('')}
+                                ${(!data.swot_analysis?.opportunities || data.swot_analysis.opportunities.length === 0) ? '<li>No data</li>' : ''}
+                            </ul>
+                        </div>
+                        <div style="background: rgba(249, 115, 22, 0.03); border: 1px solid rgba(249, 115, 22, 0.2); border-radius: 12px; padding: 1rem;">
+                            <h4 style="color: #f97316; margin-bottom: 0.5rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;">Threats</h4>
+                            <ul style="font-size: 0.75rem; padding-left: 15px; color: var(--text-dim); margin: 0;">
+                                ${(data.swot_analysis?.threats || []).map(t => `<li>${t}</li>`).join('')}
+                                ${(!data.swot_analysis?.threats || data.swot_analysis.threats.length === 0) ? '<li>No data</li>' : ''}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1rem;">
+                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                            ${linksHtml}
+                        </div>
+                        <div style="font-size: 0.65rem; color: var(--text-dim); margin-top: 0.75rem;">
+                            <i data-lucide="cpu" style="width: 10px; color: var(--accent); display: inline; margin-right: 4px;"></i> ${data.llm_signature}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function focusEnrichmentCard(id) {
+            const card = document.getElementById(`enrich-card-${id}`);
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.style.borderColor = 'var(--accent)';
+                card.style.boxShadow = '0 0 20px rgba(14, 165, 233, 0.3)';
+                setTimeout(() => {
+                    card.style.borderColor = 'var(--border)';
+                    card.style.boxShadow = 'none';
+                }, 2000);
+            }
+        }
+
+        function renderEnrichedResult(data) {
+            const gridEl = document.getElementById('enrichment-results-grid');
+            // Check if card already exists, update it or prepend
+            const existing = document.getElementById(`enrich-card-${data.entity_id}`);
+            if (existing) existing.remove();
+
+            gridEl.insertAdjacentHTML('afterbegin', createEnrichedCardHtml(data));
+            lucide.createIcons();
+        }
+
+        async function selectEnrichedFromList(id, name) {
+            // Deprecated in favor of focusEnrichmentCard
+            focusEnrichmentCard(id);
+        }
+
+
+
+        function switchPanel(el) {
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            el.classList.add('active');
+            const pid = el.getAttribute('data-panel');
+            const targetPanel = document.getElementById(`${pid}-panel`);
+            if (targetPanel) targetPanel.classList.add('active');
+
+            if (pid === 'step2') {
+                populateVersionSelectors();
+                fetchMappingList();
+                fetchMasterLog();
+            } else if (pid === 'step3') {
+                fetchEnrichedList();
+            } else if (pid === 'step4') {
+                // Step 4 functionality not implemented yet
+            }
+        }
+
+        connectWS();
+        lucide.createIcons();
+        fetchVersions();
+        fetchEnrichedList();
+
+        function viewRecord(data) {
+            document.getElementById('modal-title').innerText = data.corporate_name_canonical || data.corporate_name;
+            const content = `
+                <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: 8px; border-left: 4px solid var(--accent); margin-bottom: 1rem;">
+                    <h4 style="color: var(--accent); margin-top:0;">🛡️ Strategic Intelligence Report</h4>
+                    <p style="font-size: 0.95rem; line-height: 1.5;">${data.brief_summary || 'No summary available for this record.'}</p>
+                    <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.05); pt: 0.5rem">
+                        <b>Analyst:</b> ${data.llm_signature || 'Unified Agent'} | 
+                        <b>Analyzed:</b> ${data.last_updated ? new Date(data.last_updated).toLocaleString() : 'N/A'}
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                    <div class="stat-card">
+                         <label>Revenue (EST)</label>
+                         <div class="val">$${(Number(data.annual_revenue) || 0).toLocaleString()}M</div>
+                    </div>
+                    <div class="stat-card">
+                         <label>Risk Index</label>
+                         <div class="val" style="color: var(--danger)">${((Number(data.adverse_media_score) || 0) * 100).toFixed(1)}%</div>
+                    </div>
+                </div>
+                <pre style="background: rgba(0,0,0,0.2); font-size: 0.8rem; padding: 1rem; border-radius: 8px; max-height: 300px; overflow-y: auto;">${JSON.stringify(data, null, 2)}</pre>
+            `;
+            document.getElementById('modal-body').innerHTML = content;
+            document.getElementById('modal-overlay').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').style.display = 'none';
+        }
+
+        async function deleteRecord(id, source) {
+            if (!confirm(`Permanently delete ${id} from ${source}?`)) return;
+            // Both postgres and web sources use the DB delete endpoint
+            const endpoint = (source === 'postgres' || source === 'web') ? `/db/delete/${id}` : `/vector/delete/${id}`;
+            await fetch(endpoint, { method: 'DELETE' });
+            if (source === 'postgres') fetchPostgres();
+            else if (source === 'web') fetchWebData();
+            else fetchVector();
+        }
+
+        // Deprecated: updateWaterfallUI was removed as per user request to avoid old code data display.
+
+        async function executeMission() {
+            const limit = document.getElementById('entity-limit').value;
+            startTime = null;
+            document.getElementById('mini-log').innerHTML = '🚀 Mission Triggered...';
+            await fetch('/trigger', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ limit: parseInt(limit) })
+            });
+        }
+
+        async function stopMission() {
+            await fetch('/stop', { method: 'POST' });
+        }
+
+        async function pruneSystem() {
+            if (!confirm("⚠️ This will WIPE ALL data from PostreSQL and VectorDB. Are you sure?")) return;
+            const btn = document.querySelector('.prune-btn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="refresh-cw"></i> Purging...';
+            btn.disabled = true;
+            try {
+                const res = await fetch('/system/prune', { method: 'POST' });
+                const data = await res.json();
+                alert(data.message);
+                location.reload();
+            } catch (err) {
+                alert("Prune failed: " + err);
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                lucide.createIcons();
+            }
+        }
+
+        // QUINN AI CHAT (Simplified - Auto-detection)
+        // Load from quinn-chat.js
+    </script>
+    <script src="/quinn-chat.js"></script>
+    <script>
+
+        // TRUTH TABLE RE-STYLING & LOGIC (Unified Version)
+        // --- TRUTH TABLE LOGIC (Unified Version) ---
+        // Variables declared at top of script to avoid hoisting issues
+
+        function handleTruthSearchInput(el) {
+            console.log('🔍 handleTruthSearchInput called with value:', el.value);
+            // Clear selected entity when user starts typing
+            if (selectedTruthEntity) {
+                selectedTruthEntity = null;
+                document.getElementById('truth-content').style.display = 'none';
+            }
+            // Trigger search
+            debounceTruthSearch(el);
+        }
+
+        function debounceTruthSearch(el) {
+            clearTimeout(truthSearchDebounce);
+            truthSearchDebounce = setTimeout(() => {
+                console.log('🔍 debounceTruthSearch executing with value:', el.value);
+                searchTruthEntities(el.value);
+            }, 300);
+        }
+
+        async function searchTruthEntities(query) {
+            console.log('🔍 searchTruthEntities called with query:', query);
+            const resultsDiv = document.getElementById('truth-search-results');
+            if (!resultsDiv) {
+                console.error('❌ truth-search-results element not found!');
+                return;
+            }
+            
+            if (query.length < 2) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+            
+            try {
+                console.log('📡 Fetching from /search/all?query=' + encodeURIComponent(query));
+                const res = await fetch(`/search/all?query=${encodeURIComponent(query)}`);
+                console.log('📡 Response status:', res.status);
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('📡 Search results:', data);
+                
+                if (data.length > 0) {
+                    resultsDiv.innerHTML = data.map(item => `
+                        <div class="search-result-item" onclick="selectTruthEntity('${item.entity_id}', '${item.canonical_name.replace(/'/g, "\\'")}')" 
+                             style="padding: 14px 20px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05); transition: all 0.2s; display: flex; align-items: center; gap: 15px;"
+                             onmouseenter="this.style.background='rgba(14, 165, 233, 0.1)'; this.style.borderLeft='3px solid var(--accent)';"
+                             onmouseleave="this.style.background='transparent'; this.style.borderLeft='none';">
+                            <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(14, 165, 233, 0.1); display: flex; align-items: center; justify-content: center;">
+                                <i data-lucide="building" style="width: 18px; color: var(--accent);"></i>
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600; font-size: 0.95rem; color: white;">${item.canonical_name}</div>
+                                <div style="font-size: 0.75rem; color: var(--text-dim); display: flex; align-items: center; gap: 8px;">
+                                    <span style="color: var(--success); font-family: monospace;">${item.entity_id}</span>
+                                    <span>•</span>
+                                    <span>${item.aliases ? item.aliases.length : 0} aliases</span>
+                                </div>
+                            </div>
+                            <i data-lucide="chevron-right" style="width: 16px; color: var(--text-dim); opacity: 0.3;"></i>
+                        </div>
+                    `).join('');
+                    resultsDiv.style.display = 'block';
+                    console.log('✅ Displaying', data.length, 'search results');
+                    lucide.createIcons();
+                } else {
+                    resultsDiv.innerHTML = `<div style="padding: 2rem; text-align: center; color: var(--text-dim); font-size: 0.9rem;">No matching entities found.</div>`;
+                    resultsDiv.style.display = 'block';
+                    console.log('ℹ️ No results found');
+                }
+            } catch (err) { 
+                console.error('❌ Search error:', err);
+                resultsDiv.innerHTML = `<div style="padding: 2rem; text-align: center; color: var(--error); font-size: 0.9rem;">Error: ${err.message}</div>`;
+                resultsDiv.style.display = 'block';
+            }
+        }
+
+        function selectTruthEntity(id, name) {
+            console.log('✅ selectTruthEntity called with:', id, name);
+            selectedTruthEntity = { id, name };
+            const inputEl = document.getElementById('truth-search-input');
+            if (inputEl) {
+                inputEl.value = name;
+            }
+            const resultsDiv = document.getElementById('truth-search-results');
+            if (resultsDiv) {
+                resultsDiv.style.display = 'none';
+            }
+            executeTruthSearch();
+        }
+
+        async function handleRevealTruth() {
+            console.log('⚡ handleRevealTruth called');
+            console.log('⚡ selectedTruthEntity:', selectedTruthEntity);
+            
+            // If entity is already selected, execute search
+            if (selectedTruthEntity) {
+                console.log('⚡ Entity already selected, executing search');
+                await executeTruthSearch();
+                return;
+            }
+            
+            // Otherwise, try to find entity from input
+            const inputEl = document.getElementById('truth-search-input');
+            if (!inputEl) {
+                console.error('❌ truth-search-input element not found!');
+                showNotification('error', 'Error', 'Search input element not found.');
+                return;
+            }
+            
+            const inputVal = inputEl.value.trim();
+            console.log('⚡ Input value:', inputVal);
+            
+            if (inputVal.length < 2) {
+                console.log('⚠️ Input too short');
+                showNotification('error', 'Search Required', 'Please type at least 2 characters to search.');
+                return;
+            }
+            
+            // Search and select first result
+            try {
+                console.log('📡 Fetching from /search/all?query=' + encodeURIComponent(inputVal));
+                const res = await fetch(`/search/all?query=${encodeURIComponent(inputVal)}`);
+                console.log('📡 Response status:', res.status);
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('📡 Search results:', data);
+                
+                if (data.length > 0) {
+                    // Select first result
+                    console.log('✅ Selecting first result:', data[0]);
+                    selectTruthEntity(data[0].entity_id, data[0].canonical_name);
+                } else {
+                    console.log('ℹ️ No results found');
+                    showNotification('error', 'No Results', 'No matching entities found. Please try a different search term.');
+                }
+            } catch (err) {
+                console.error('❌ Reveal truth error:', err);
+                showNotification('error', 'Search Failed', 'Failed to search for entities: ' + err.message);
+            }
+        }
+
+        function clearTruthSearch() {
+            selectedTruthEntity = null;
+            document.getElementById('truth-search-input').value = "";
+            document.getElementById('truth-content').style.display = 'none';
+            document.getElementById('truth-search-results').style.display = 'none';
+        }
+
+        // Clear truth table on page load/refresh (only if truth panel is active)
+        window.addEventListener('load', function() {
+            const truthPanel = document.getElementById('truth-panel');
+            if (truthPanel && truthPanel.classList.contains('active')) {
+                console.log('🔄 Clearing truth table on load');
+                clearTruthSearch();
+            }
+        });
+
+        // Close search dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            const searchInput = document.getElementById('truth-search-input');
+            const searchResults = document.getElementById('truth-search-results');
+            if (searchInput && searchResults && 
+                !searchInput.contains(event.target) && 
+                !searchResults.contains(event.target)) {
+                searchResults.style.display = 'none';
+            }
+        });
+
+
+        async function executeTruthSearch() {
+            console.log('🔍 executeTruthSearch called');
+            console.log('🔍 selectedTruthEntity:', selectedTruthEntity);
+            
+            if (!selectedTruthEntity) {
+                // If no entity selected but user typed something, try to search
+                const inputVal = document.getElementById('truth-search-input').value.trim();
+                if (inputVal.length >= 2) {
+                    console.log('🔍 No entity selected, triggering search for:', inputVal);
+                    await searchTruthEntities(inputVal);
+                    return;
+                }
+                console.log('⚠️ No entity selected and input too short');
+                return;
+            }
+            const { id, name } = selectedTruthEntity;
+            console.log('🔍 Executing search for entity:', id, name);
+
+            // Clear and Show
+            const contentEl = document.getElementById('truth-content');
+            if (!contentEl) {
+                console.error('❌ truth-content element not found!');
+                return;
+            }
+            contentEl.style.display = 'block';
+            contentEl.style.opacity = '0.5'; // Visual feedback of loading
+
+            try {
+                console.log('📡 Fetching from /truth/details?entity_id=' + id);
+                const res = await fetch(`/truth/details?entity_id=${id}`);
+                console.log('📡 Response status:', res.status);
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('📡 Truth details data:', data);
+
+                // Get canonical name from various sources
+                let canonicalName = name; // Default to search name
+                if (data.postgres && data.postgres.corporate_name_canonical) {
+                    canonicalName = data.postgres.corporate_name_canonical;
+                } else if (data.mappings && data.mappings.length > 0) {
+                    canonicalName = data.mappings[0].canonical_name || name;
+                }
+                
+                // Get all aliases from mappings
+                const allAliases = data.mappings ? data.mappings.map(m => m.raw_name) : [];
+                console.log('📋 Canonical name:', canonicalName);
+                console.log('📋 Aliases:', allAliases);
+                console.log('📋 Financial records:', data.parquet_fin?.length || 0);
+                console.log('📋 Supply chain records:', data.parquet_sc?.length || 0);
+                console.log('📋 Vector enrichment:', data.vector ? 'Found' : 'Not found');
+
+                // 1. Header (Canonical Name + Info)
+                document.getElementById('truth-company-name').textContent = canonicalName;
+                const metaEl = document.getElementById('truth-company-meta');
+
+                // Prioritize vector data, then postgres, then fallback
+                const vector = data.vector || {};
+                const pg = data.postgres || {};
+                
+                // Parse metadata if it's a string
+                let vectorMeta = {};
+                if (vector.metadata_json) {
+                    try {
+                        vectorMeta = typeof vector.metadata_json === 'string' ? JSON.parse(vector.metadata_json) : vector.metadata_json;
+                    } catch (e) {
+                        vectorMeta = {};
+                    }
+                }
+                
+                // Use vector data if available, otherwise postgres
+                const enrichmentData = vector.corporate_name ? vector : pg;
+                const industry = enrichmentData.industry_sector || vectorMeta.industry_sector || 'General Industry';
+                const sentiment = enrichmentData.market_sentiment || vectorMeta.market_sentiment || 'neutral';
+                const revenueNum = Number(enrichmentData.annual_revenue || vectorMeta.annual_revenue) || 0;
+                const revenueStr = revenueNum >= 1e9 ? `$${(revenueNum / 1e9).toFixed(1)}B` : revenueNum >= 1e6 ? `$${(revenueNum / 1e6).toFixed(1)}M` : `$${revenueNum.toLocaleString()}`;
+
+                metaEl.innerHTML = `
+                    <span class="badge ${sentiment === 'positive' ? 'successful' : sentiment === 'negative' ? 'rejected' : 'financial'}" style="padding: 6px 12px; border-radius: 8px;">${sentiment.toUpperCase()} SENTIMENT</span>
+                    <span class="badge financial" style="padding: 6px 12px; border-radius: 8px;">${industry}</span>
+                    <span style="color: var(--success); font-weight: 700; font-size: 1rem; margin-left: 10px;">${revenueStr} EST. REVENUE</span>
+                `;
+
+                // 2. Waterfall (Canonical + Aliases) - Show canonical name and all aliases
+                renderTruthWaterfall(canonicalName, data.mappings || [], allAliases);
+
+                // 3. Enrichment Card (Step 3 Intelligence) - Show vector or postgres data
+                const enrichEl = document.getElementById('truth-enrichment-display');
+                const briefSummary = enrichmentData.brief_summary || vectorMeta.brief_summary || pg.brief_summary;
+                const swotData = enrichmentData.swot_analysis || vectorMeta.swot_analysis || pg.swot_analysis || {};
+                const llmSig = enrichmentData.llm_signature || vectorMeta.llm_signature || pg.llm_signature || 'Unified AI Agent';
+                const intelSources = enrichmentData.intelligence_sources || vectorMeta.intelligence_sources || pg.intelligence_sources || [];
+                
+                if (briefSummary || Object.keys(swotData).length > 0) {
+                    enrichEl.innerHTML = createEnrichedCardHtml({
+                        entity_id: id,
+                        corporate_name_canonical: name,
+                        industry_sector: industry,
+                        annual_revenue: revenueNum,
+                        market_sentiment: sentiment,
+                        brief_summary: briefSummary || 'No summary available.',
+                        swot_analysis: typeof swotData === 'string' ? JSON.parse(swotData) : swotData,
+                        llm_signature: llmSig,
+                        intelligence_sources: intelSources
+                    });
+                    // Hide delete btn in Truth Table
+                    const delBtn = enrichEl.querySelector('.enrichment-card .btn');
+                    if (delBtn) delBtn.style.display = 'none';
+                } else {
+                    enrichEl.innerHTML = `
+                        <div style="text-align: center; padding: 4rem 2rem; color: var(--text-dim); background: rgba(255,255,255,0.02); border: 1px dashed var(--border); border-radius: 24px;">
+                            <i data-lucide="sparkles" style="width: 48px; height: 48px; opacity: 0.1; margin-bottom: 1.5rem;"></i>
+                            <h3 style="color: white; margin-bottom: 0.5rem;">Intelligence Pending</h3>
+                            <p style="font-size: 0.9rem;">No deep enrichment found. Visit <b>Step 3</b> to synthesize market intelligence for this entity.</p>
+                        </div>
+                    `;
+                }
+
+                // 4. Parquet Records (Supply Chain + Financial)
+                renderTruthParquetSimple(data.parquet_sc || [], data.parquet_fin || []);
+
+                contentEl.style.opacity = '1';
+                lucide.createIcons();
+            } catch (err) {
+                console.error('Truth search error:', err);
+                contentEl.style.opacity = '1';
+                showNotification('error', 'Search Failed', 'Failed to fetch truth table data. Please try again.');
+            }
+        }
+
+        async function renderTruthWaterfall(canonicalName, mappings = null, allAliases = null) {
+            const container = document.getElementById('truth-waterfall-display');
+            try {
+                let aliases = [];
+                
+                // Use provided aliases if available
+                if (allAliases && allAliases.length > 0) {
+                    aliases = allAliases.filter(a => a && a.toLowerCase() !== canonicalName.toLowerCase());
+                } else if (mappings && mappings.length > 0) {
+                    // Use provided mappings
+                    aliases = mappings.map(m => m.raw_name || '').filter(a => a && a.toLowerCase() !== canonicalName.toLowerCase());
+                } else {
+                    // Fetch from API
+                    const res = await fetch(`/resolve/waterfall?canonical_name=${encodeURIComponent(canonicalName)}`);
+                    const data = await res.json();
+                    if (data.error) {
+                        container.innerHTML = `<div style="padding: 1rem; color: var(--error);">${data.error}</div>`;
+                        return;
+                    }
+                    aliases = (data.aliases || []).filter(a => a && a.toLowerCase() !== canonicalName.toLowerCase());
+                    canonicalName = data.canonical_name || canonicalName;
+                }
+
+                container.innerHTML = `
+                    <div class="step success" style="margin-bottom: 1rem; background: rgba(34, 197, 94, 0.1); border: 1px solid var(--success);">
+                        <div class="step-icon" style="background: var(--success);">★</div>
+                        <div class="step-content">
+                            <div style="font-weight:700; color:#fff; font-size:1.1rem;">${canonicalName}</div>
+                            <div style="font-size:0.75rem; color:rgba(255,255,255,0.7);">Golden Record | Apex</div>
+                        </div>
+                    </div>
+                    <div style="margin-left: 20px; border-left: 2px dashed var(--border); padding-left: 1rem;">
+                        ${aliases.length > 0 ? aliases.map(a => `
+                            <div class="step" style="margin-bottom: 0.75rem;">
+                                <div class="step-icon" style="width:12px; height:12px; background:var(--accent);"></div>
+                                <div class="step-content"><div style="font-size:0.85rem; color: white;">${a}</div></div>
+                            </div>
+                        `).join('') : '<div style="padding: 1rem; color: var(--text-dim); font-size: 0.85rem;">No aliases found.</div>'}
+                    </div>
+                `;
+            } catch (err) { 
+                console.error('Waterfall render error:', err);
+                container.innerHTML = `<div style="padding: 1rem; color: var(--error);">Error loading waterfall data.</div>`;
+            }
+        }
+
+        function renderTruthParquetSimple(sc, fin) {
+            const scEl = document.getElementById('truth-parquet-sc-list');
+            const finEl = document.getElementById('truth-parquet-fin-list');
+
+            const renderCards = (data, accentColor) => {
+                if (!data || data.length === 0) return `<div style="text-align: center; color: var(--text-dim); padding: 3rem 1rem; border: 1px dashed var(--border); border-radius: 16px;">No telemetry found.</div>`;
+
+                return data.map((row, idx) => `
+                    <div style="margin-bottom: 1rem; border: 1px solid var(--border); border-radius: 16px; background: rgba(255,255,255,0.01); transition: 0.3s; overflow: hidden;">
+                        <div style="padding: 10px 16px; background: rgba(255,255,255,0.03); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border);">
+                            <span style="font-size: 0.7rem; font-weight: 700; color: ${accentColor}; text-transform: uppercase;">Source Record #${idx + 1}</span>
+                            <span style="font-family: monospace; font-size: 0.65rem; color: var(--text-dim); opacity: 0.5;">HASH: ${Math.random().toString(16).substring(2, 8).toUpperCase()}</span>
+                        </div>
+                        <div style="padding: 12px; display: grid; gap: 8px;">
+                            ${Object.entries(row).map(([k, v]) => {
+                    // Only skip internal IDs, but show company names
+                    if (['static_entity_id', 'id'].includes(k)) return '';
+                    // Show company name prominently if present
+                    if (['corporate_name_s1', 'corporate_name_s2', 'corporate_name', 'company_name'].includes(k)) {
+                        return `
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.9rem; border-bottom: 2px solid ${accentColor}; padding-bottom: 6px; margin-bottom: 4px;">
+                                        <span style="color: ${accentColor}; font-weight: 700;">${k.replace(/_/g, ' ').toUpperCase()}</span>
+                                        <span style="color: white; font-weight: 700;">${v || 'N/A'}</span>
+                                    </div>
+                                `;
+                    }
+                    return `
+                                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; border-bottom: 1px solid rgba(255,255,255,0.02); padding-bottom: 4px;">
+                                        <span style="color: var(--text-dim);">${k.replace(/_/g, ' ').toUpperCase()}</span>
+                                        <span style="color: white; font-weight: 600;">${v !== null && v !== undefined ? v : 'N/A'}</span>
+                                    </div>
+                                `;
+                }).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            };
+
+            scEl.innerHTML = renderCards(sc, "var(--success)");
+            finEl.innerHTML = renderCards(fin, "var(--accent)");
+        }
+
+
+        function onTruthSearchKey(e) {
+            if (e.key === 'Enter') {
+                const first = document.querySelector('#truth-search-results .search-result-item');
+                if (first) first.click();
+            }
+        }
+
+        async function searchCompaniesForChat(q) {
+            // Deprecated - removed sidebar
+        }
+
+        function toggleCompanySelection(id, name) {
+            // Deprecated - removed sidebar
+        }
+
+        function renderSelectedCompanies() {
+            // Deprecated - removed sidebar
+        }
+
+        // Verify functions are loaded
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('✅ DOM loaded, verifying truth table functions...');
+            console.log('handleRevealTruth:', typeof handleRevealTruth);
+            console.log('handleTruthSearchInput:', typeof handleTruthSearchInput);
+            console.log('searchTruthEntities:', typeof searchTruthEntities);
+            console.log('selectTruthEntity:', typeof selectTruthEntity);
+            console.log('executeTruthSearch:', typeof executeTruthSearch);
+            
+            // Also attach event listeners as backup
+            const revealBtn = document.querySelector('button[onclick="handleRevealTruth()"]');
+            if (revealBtn) {
+                console.log('✅ Found REVEAL TRUTH button');
+                revealBtn.addEventListener('click', function(e) {
+                    console.log('🔘 REVEAL TRUTH button clicked (via addEventListener)');
+                    e.preventDefault();
+                    handleRevealTruth();
+                });
+            } else {
+                console.warn('⚠️ REVEAL TRUTH button not found');
+            }
+        });
+
+        connectWS();
+        lucide.createIcons();
+        fetchVersions(); // Load versions on page load
+        fetchEnrichedList(); // Load enriched data on page load
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,34 @@
+# Python dependencies
+# Data Processing
+pandas==2.1.4
+pyarrow==14.0.2
+
+# Storage
+pyiceberg[s3fs,pyarrow,sql-sqlite]==0.6.1
+pymilvus==2.3.4
+psycopg2-binary==2.9.9
+
+# AI & Enrichment
+requests==2.31.0
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+python-dotenv==1.0.0
+tavily-python==0.3.0
+
+# LangChain Framework (for Agentic Entity Resolution)
+langchain>=0.1.0
+langchain-groq>=0.0.1
+langchain-community>=0.0.20
+langchain-core>=0.1.0
+
+# Ray for Distributed Processing
+ray[default]>=2.9.0
+
+# OpenTelemetry (simple setup)
+opentelemetry-distro
+opentelemetry-exporter-otlp
+
+
+# Dependencies managed by base image (removed to avoid conflicts)
+# sqlalchemy
+marshmallow==3.20.2

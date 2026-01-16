@@ -1,0 +1,148 @@
+---
+# =============================================================================
+# INITIALIZATION JOBS - Run these before main deployment
+# =============================================================================
+
+# Job 1: Wait for PostgreSQL to be ready
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wait-for-postgres
+  namespace: contexq
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: wait
+        image: postgres:15-alpine
+        command:
+        - sh
+        - -c
+        - |
+          until pg_isready -h postgres -p 5432 -U iceberg; do
+            echo "Waiting for PostgreSQL..."
+            sleep 2
+          done
+          echo "PostgreSQL is ready!"
+        env:
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-password
+---
+# Job 2: Initialize MinIO bucket for Iceberg
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: init-minio-bucket
+  namespace: contexq
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: mc
+        image: minio/mc:latest
+        command:
+        - sh
+        - -c
+        - |
+          echo "Waiting for MinIO to be ready..."
+          until mc alias set myminio http://minio:9000 $MINIO_ACCESS_KEY $MINIO_SECRET_KEY; do
+            echo "MinIO not ready, retrying..."
+            sleep 5
+          done
+          
+          echo "MinIO is ready! Creating bucket..."
+          mc mb myminio/iceberg-warehouse --ignore-existing
+          mc mb myminio/milvus-data --ignore-existing
+          
+          echo "Setting bucket policies..."
+          mc anonymous set download myminio/iceberg-warehouse
+          
+          echo "Buckets created successfully!"
+          mc ls myminio
+        env:
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-access-key
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: minio-secret-key
+---
+# Job 3: Initialize Iceberg catalog schema in PostgreSQL
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: init-iceberg-schema
+  namespace: contexq
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: init-schema
+        image: postgres:15-alpine
+        command:
+        - sh
+        - -c
+        - |
+          echo "Waiting for PostgreSQL..."
+          until pg_isready -h postgres -p 5432 -U $POSTGRES_USER; do
+            sleep 2
+          done
+          
+          echo "Creating Iceberg catalog tables..."
+          psql -h postgres -U $POSTGRES_USER -d $POSTGRES_DB <<-EOSQL
+            -- Create Iceberg catalog tables if they don't exist
+            CREATE TABLE IF NOT EXISTS iceberg_tables (
+              catalog_name VARCHAR(255) NOT NULL,
+              table_namespace VARCHAR(255) NOT NULL,
+              table_name VARCHAR(255) NOT NULL,
+              metadata_location TEXT,
+              previous_metadata_location TEXT,
+              PRIMARY KEY (catalog_name, table_namespace, table_name)
+            );
+            
+            CREATE TABLE IF NOT EXISTS iceberg_namespace_properties (
+              catalog_name VARCHAR(255) NOT NULL,
+              namespace VARCHAR(255) NOT NULL,
+              property_key VARCHAR(255),
+              property_value TEXT,
+              PRIMARY KEY (catalog_name, namespace, property_key)
+            );
+            
+            -- Grant permissions
+            GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO $POSTGRES_USER;
+            
+            \dt
+          EOSQL
+          
+          echo "Schema initialization complete!"
+        env:
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-user
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-password
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-db
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: contexq-secrets
+              key: postgres-password

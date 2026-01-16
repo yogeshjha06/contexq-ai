@@ -1,0 +1,38 @@
+{
+  "supply_chain": [
+    {
+      "version": 1,
+      "timestamp": "2026-01-16T05:39:27.172520",
+      "content_hash": "89d9e8736255c5d1fec9b0e5d5f1af4960325970527d9b9acae8692e162050b6",
+      "parquet_path": "data/processed/supply_chain_v001.parquet",
+      "csv_source": "data/raw/supply_chain_bd99a18a.csv",
+      "record_count": 10,
+      "columns": [
+        "corporate_name_s1",
+        "physical_address",
+        "activity_regions",
+        "top_suppliers",
+        "static_entity_id"
+      ],
+      "file_size_bytes": 5908
+    }
+  ],
+  "financial": [
+    {
+      "version": 1,
+      "timestamp": "2026-01-16T05:39:19.844262",
+      "content_hash": "1987145752976df9f40764be9c64c84f57db43b904d1e656a5e343300efb7bd7",
+      "parquet_path": "data/processed/financial_v001.parquet",
+      "csv_source": "data/raw/financial_data_e7a6e39f.csv",
+      "record_count": 10,
+      "columns": [
+        "corporate_name_s2",
+        "main_customers",
+        "annual_revenue",
+        "net_profit",
+        "static_entity_id"
+      ],
+      "file_size_bytes": 5154
+    }
+  ]
+}

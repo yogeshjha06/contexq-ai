@@ -1,0 +1,86 @@
+[
+  {
+    "entity_id": "ENT-1AE6C7F4",
+    "canonical_name": "JP Morgan Chase & Co.",
+    "job_run_date": "2026-01-16T06:12:33.316366",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "JP Morgan Chase & Co.",
+      "JPMorgan Chase"
+    ],
+    "last_updated": "2026-01-16T06:12:33.347355"
+  },
+  {
+    "entity_id": "ENT-EE28081D",
+    "canonical_name": "Amazon",
+    "job_run_date": "2026-01-16T06:12:36.072210",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "Amazon.com Inc.",
+      "Amazon"
+    ],
+    "last_updated": "2026-01-16T06:12:36.105903"
+  },
+  {
+    "entity_id": "ENT-78003903",
+    "canonical_name": "Apple Inc.",
+    "job_run_date": "2026-01-16T06:12:38.935132",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "Apple Computer Inc.",
+      "Apple Inc."
+    ],
+    "last_updated": "2026-01-16T06:12:38.966654"
+  },
+  {
+    "entity_id": "ENT-6804D495",
+    "canonical_name": "Walmart Inc",
+    "job_run_date": "2026-01-16T06:12:40.328107",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "Walmart Inc",
+      "Walmart Stores"
+    ],
+    "last_updated": "2026-01-16T06:12:40.359238"
+  },
+  {
+    "entity_id": "ENT-33CA07B5",
+    "canonical_name": "Microsoft Corp",
+    "job_run_date": "2026-01-16T06:12:41.670918",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "Microsoft Corp",
+      "MSFT"
+    ],
+    "last_updated": "2026-01-16T06:12:41.702240"
+  },
+  {
+    "entity_id": "ENT-129F5956",
+    "canonical_name": "Tesla Inc.",
+    "job_run_date": "2026-01-16T06:12:44.596797",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "Tesla Motors",
+      "Tesla Inc."
+    ],
+    "last_updated": "2026-01-16T06:12:44.626972"
+  },
+  {
+    "entity_id": "ENT-AABB2501",
+    "canonical_name": "Google LLC",
+    "job_run_date": "2026-01-16T06:12:51.645933",
+    "financial_version": 1,
+    "supply_chain_version": 1,
+    "aliases": [
+      "Alphabet Inc.",
+      "Google LLC"
+    ],
+    "last_updated": "2026-01-16T06:12:51.676712"
+  }
+]
